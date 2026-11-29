@@ -76,6 +76,16 @@ public class AuthService {
         return new MessageResponse("Registracija je uspešna. Proverite e-poštu i aktivirajte nalog.");
     }
 
+    @Transactional(readOnly = true)
+    public AvailabilityResponse checkUsername(String username) {
+        return new AvailabilityResponse(!userRepository.existsByUsernameIgnoreCase(username.trim()));
+    }
+
+    @Transactional(readOnly = true)
+    public AvailabilityResponse checkEmail(String email) {
+        return new AvailabilityResponse(!userRepository.existsByEmailIgnoreCase(normalizeEmail(email)));
+    }
+
     @Transactional
     public MessageResponse activate(String token) {
         User user = tokenService.redeem(token, TokenType.ACTIVATION);
@@ -115,6 +125,7 @@ public class AuthService {
         return authResponse(user);
     }
 
+    /** Stateless JWT cannot be "deleted", so its id is put on a block list until it would expire anyway. */
     @Transactional
     public void logout(AuthenticatedUser principal) {
         LocalDateTime now = LocalDateTime.now();

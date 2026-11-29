@@ -25,6 +25,16 @@ public class AuthController {
         return authService.register(request);
     }
 
+    @GetMapping("/check-username")
+    public AvailabilityResponse checkUsername(@RequestParam String username) {
+        return authService.checkUsername(username);
+    }
+
+    @GetMapping("/check-email")
+    public AvailabilityResponse checkEmail(@RequestParam String email) {
+        return authService.checkEmail(email);
+    }
+
     @PostMapping("/activate")
     public MessageResponse activate(@Valid @RequestBody TokenRequest request) {
         return authService.activate(request.token());
