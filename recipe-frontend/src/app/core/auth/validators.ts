@@ -1,6 +1,5 @@
 import { AbstractControl, ValidationErrors, ValidatorFn } from '@angular/forms';
 
-/** Same rule as backend (PasswordRules): 8-72 characters, at least one letter and one digit. */
 const PASSWORD_REGEX = /^(?=.*\p{L})(?=.*\d).{8,72}$/u;
 const USERNAME_REGEX = /^[A-Za-z0-9_.-]+$/;
 
@@ -14,7 +13,6 @@ export const usernameRules: ValidatorFn = (control: AbstractControl): Validation
   return !value || USERNAME_REGEX.test(value) ? null : { usernameRules: true };
 };
 
-/** Group validator: marks `confirm` as wrong when it differs from `password`. */
 export function fieldsMatch(passwordKey: string, confirmKey: string): ValidatorFn {
   return (group: AbstractControl): ValidationErrors | null => {
     const password = group.get(passwordKey);
@@ -34,7 +32,6 @@ export function fieldsMatch(passwordKey: string, confirmKey: string): ValidatorF
   };
 }
 
-/** Readable message (Serbian) for the first error of a control, or null. */
 export function controlError(control: AbstractControl | null): string | null {
   if (!control?.errors) {
     return null;
@@ -54,6 +51,12 @@ export function controlError(control: AbstractControl | null): string | null {
   }
   if (errors['passwordRules']) {
     return 'Lozinka mora imati 8-72 karaktera, bar jedno slovo i jednu cifru.';
+  }
+  if (errors['usernameTaken']) {
+    return 'Korisničko ime je već zauzeto.';
+  }
+  if (errors['emailTaken']) {
+    return 'Nalog sa ovom e-poštom već postoji.';
   }
   if (errors['mismatch']) {
     return 'Lozinke se ne poklapaju.';
