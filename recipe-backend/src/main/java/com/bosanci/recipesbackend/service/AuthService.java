@@ -45,15 +45,12 @@ public class AuthService {
     private final EmailService emailService;
     private final UserMapper userMapper;
 
-    /** Valid hash that no password matches. Checked when the user doesn't exist so timing doesn't reveal that. */
     private String dummyHash;
 
     @PostConstruct
     void init() {
         dummyHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
-
-    // ---------------------------------------------------------------- registration
 
     @Transactional
     public MessageResponse register(RegisterRequest request) {
@@ -118,7 +115,6 @@ public class AuthService {
         return authResponse(user);
     }
 
-    /** Stateless JWT cannot be "deleted", so its id is put on a block list until it would expire anyway. */
     @Transactional
     public void logout(AuthenticatedUser principal) {
         LocalDateTime now = LocalDateTime.now();
@@ -127,15 +123,24 @@ public class AuthService {
                 LocalDateTime.ofInstant(principal.tokenExpiresAt(), ZoneId.systemDefault())));
     }
 
-    // ---------------------------------------------------------------- password
+    @Transactional
+    public MessageResponse forgotPassword(String email) {
+        userRepository.findByEmailIgnoreCase(normalizeEmail(email))
+                .filter(User::isEnabled)
+                .ifPresent(user -> emailService.sendPasswordReset(user,
+                        tokenService.issue(user, TokenType.PASSWORD_RESET, RESET_LIFETIME)));
+        return new MessageResponse("Ako nalog sa tom e-poštom postoji, poslali smo link za resetovanje lozinke.");
+    }
 
-    /**
-     * Changes the password of a logged in user. Raising the token version makes every token issued before
-     * (on other devices too) invalid, so a stolen session stops working. The caller gets a fresh token and
-     * stays logged in.
-     * A wrong current password is answered with 400 and not 401: the frontend treats 401 as "session expired"
-     * and would log the user out.
-     */
+    @Transactional
+    public MessageResponse resetPassword(ResetPasswordRequest request) {
+        User user = tokenService.redeem(request.token(), TokenType.PASSWORD_RESET);
+        user.setPassword(passwordEncoder.encode(request.newPassword()));
+        user.incrementTokenVersion();
+        userRepository.save(user);
+        return new MessageResponse("Lozinka je promenjena. Sada se možete prijaviti.");
+    }
+
     @Transactional
     public AuthResponse changePassword(Long userId, ChangePasswordRequest request) {
         User user = userRepository.findById(userId)
@@ -154,16 +159,12 @@ public class AuthService {
         return authResponse(user);
     }
 
-    // ---------------------------------------------------------------- current user
-
     @Transactional(readOnly = true)
     public UserDto me(Long userId) {
         return userRepository.findById(userId)
                 .map(userMapper::toDto)
                 .orElseThrow(() -> new ResourceNotFoundException("Korisnik", userId));
     }
-
-    // ---------------------------------------------------------------- helpers
 
     private AuthResponse authResponse(User user) {
         IssuedToken issued = jwtService.issue(user);
