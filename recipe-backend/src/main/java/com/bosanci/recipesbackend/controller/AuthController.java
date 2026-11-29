@@ -46,6 +46,12 @@ public class AuthController {
         authService.logout(user);
     }
 
+    @PostMapping("/change-password")
+    public AuthResponse changePassword(@AuthenticationPrincipal AuthenticatedUser user,
+                                       @Valid @RequestBody ChangePasswordRequest request) {
+        return authService.changePassword(user.id(), request);
+    }
+
     @GetMapping("/me")
     public UserDto me(@AuthenticationPrincipal AuthenticatedUser user) {
         return authService.me(user.id());

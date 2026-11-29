@@ -127,6 +127,33 @@ public class AuthService {
                 LocalDateTime.ofInstant(principal.tokenExpiresAt(), ZoneId.systemDefault())));
     }
 
+    // ---------------------------------------------------------------- password
+
+    /**
+     * Changes the password of a logged in user. Raising the token version makes every token issued before
+     * (on other devices too) invalid, so a stolen session stops working. The caller gets a fresh token and
+     * stays logged in.
+     * A wrong current password is answered with 400 and not 401: the frontend treats 401 as "session expired"
+     * and would log the user out.
+     */
+    @Transactional
+    public AuthResponse changePassword(Long userId, ChangePasswordRequest request) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Korisnik", userId));
+
+        if (!passwordEncoder.matches(request.currentPassword(), user.getPassword())) {
+            throw new BadRequestException("Trenutna lozinka nije ispravna.");
+        }
+        if (request.currentPassword().equals(request.newPassword())) {
+            throw new BadRequestException("Nova lozinka mora da se razlikuje od trenutne.");
+        }
+
+        user.setPassword(passwordEncoder.encode(request.newPassword()));
+        user.incrementTokenVersion();
+        userRepository.save(user);
+        return authResponse(user);
+    }
+
     // ---------------------------------------------------------------- current user
 
     @Transactional(readOnly = true)
