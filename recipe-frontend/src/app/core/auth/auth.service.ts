@@ -10,6 +10,7 @@ import {
   LoginRequest,
   MessageResponse,
   RegisterRequest,
+  ResetPasswordRequest,
   Role,
   User,
 } from '../models';
@@ -79,6 +80,14 @@ export class AuthService {
 
   resendActivation(email: string): Observable<MessageResponse> {
     return this.http.post<MessageResponse>(`${this.baseUrl}/resend-activation`, { email });
+  }
+
+  forgotPassword(email: string): Observable<MessageResponse> {
+    return this.http.post<MessageResponse>(`${this.baseUrl}/forgot-password`, { email });
+  }
+
+  resetPassword(request: ResetPasswordRequest): Observable<MessageResponse> {
+    return this.http.post<MessageResponse>(`${this.baseUrl}/reset-password`, request);
   }
 
   login(request: LoginRequest): Observable<AuthResponse> {
