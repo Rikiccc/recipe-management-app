@@ -1,5 +1,7 @@
 package com.bosanci.recipesbackend.service;
 
+import com.bosanci.recipesbackend.dto.UpdateProfileRequest;
+import com.bosanci.recipesbackend.dto.UserDto;
 import com.bosanci.recipesbackend.dto.UserProfileDto;
 import com.bosanci.recipesbackend.exception.ResourceNotFoundException;
 import com.bosanci.recipesbackend.model.User;
@@ -23,5 +25,18 @@ public class UserService {
                 .filter(User::isEnabled)
                 .orElseThrow(() -> new ResourceNotFoundException("Korisnik", userId));
         return userMapper.toProfileDto(user, recipeRepository.countByAuthorId(userId));
+    }
+
+    @Transactional
+    public UserDto updateProfile(Long userId, UpdateProfileRequest request) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Korisnik", userId));
+        user.setRegion(blankToNull(request.region()));
+        user.setBiography(blankToNull(request.biography()));
+        return userMapper.toDto(userRepository.save(user));
+    }
+
+    private String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 }
