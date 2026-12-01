@@ -19,3 +19,8 @@ export interface UserProfile {
   biography: string | null;
   recipeCount: number;
 }
+
+export interface UpdateProfileRequest {
+  region: string;
+  biography: string;
+}

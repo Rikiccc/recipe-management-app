@@ -24,14 +24,75 @@
             <p class="meta"><mat-icon>place</mat-icon>{{ p.region }}</p>
           }
           <p class="meta"><mat-icon>restaurant_menu</mat-icon>{{ p.recipeCount }} {{ recipeLabel() }}</p>
+          @if (isOwn() && !editing()) {
+            <button mat-stroked-button type="button" class="edit-btn" (click)="startEdit()">
+              <mat-icon>edit</mat-icon>
+              Izmeni profil
+            </button>
+          }
         </div>
       </div>
       <mat-card-content>
-        <h2>O meni</h2>
-        @if (p.biography) {
-          <p class="bio">{{ p.biography }}</p>
+        @if (editing()) {
+          <div class="image-actions">
+            <input
+              #fileInput
+              type="file"
+              hidden
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              (change)="onFileSelected($event)"
+            />
+            <button mat-stroked-button type="button" [disabled]="uploading()" (click)="fileInput.click()">
+              @if (uploading()) {
+                <mat-spinner diameter="18"></mat-spinner>
+              } @else {
+                <mat-icon>photo_camera</mat-icon>
+              }
+              Promeni sliku
+            </button>
+            @if (imageError(); as message) {
+              <p class="field-error" role="alert">{{ message }}</p>
+            }
+          </div>
+
+          <form [formGroup]="form" (ngSubmit)="save()" novalidate>
+            <mat-form-field appearance="outline">
+              <mat-label>Region</mat-label>
+              <input matInput formControlName="region" maxlength="100" />
+              <mat-error>{{ errorOf(form.controls.region) }}</mat-error>
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>Biografija</mat-label>
+              <textarea matInput formControlName="biography" rows="5" maxlength="1000"></textarea>
+              <mat-hint align="end">{{ form.controls.biography.value.length }}/1000</mat-hint>
+              <mat-error>{{ errorOf(form.controls.biography) }}</mat-error>
+            </mat-form-field>
+
+            @if (saveError(); as message) {
+              <div class="notice error" role="alert">
+                <mat-icon>error_outline</mat-icon>
+                <p>{{ message }}</p>
+              </div>
+            }
+
+            <div class="form-actions">
+              <button mat-button type="button" [disabled]="saving()" (click)="cancelEdit()">Otkaži</button>
+              <button mat-flat-button type="submit" [disabled]="saving()">
+                @if (saving()) {
+                  <mat-spinner diameter="18"></mat-spinner>
+                }
+                Sačuvaj
+              </button>
+            </div>
+          </form>
         } @else {
-          <p class="muted">Korisnik još nije napisao biografiju.</p>
+          <h2>O meni</h2>
+          @if (p.biography) {
+            <p class="bio">{{ p.biography }}</p>
+          } @else {
+            <p class="muted">Korisnik još nije napisao biografiju.</p>
+          }
         }
       </mat-card-content>
     </mat-card>
