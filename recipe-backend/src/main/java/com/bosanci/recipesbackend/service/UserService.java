@@ -10,6 +10,7 @@ import com.bosanci.recipesbackend.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 @Service
 @RequiredArgsConstructor
@@ -18,6 +19,7 @@ public class UserService {
     private final UserRepository userRepository;
     private final RecipeRepository recipeRepository;
     private final UserMapper userMapper;
+    private final FileStorageService fileStorage;
 
     @Transactional(readOnly = true)
     public UserProfileDto getProfile(Long userId) {
@@ -34,6 +36,17 @@ public class UserService {
         user.setRegion(blankToNull(request.region()));
         user.setBiography(blankToNull(request.biography()));
         return userMapper.toDto(userRepository.save(user));
+    }
+
+    @Transactional
+    public UserDto updateProfileImage(Long userId, MultipartFile file) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Korisnik", userId));
+        String oldImage = user.getProfileImage();
+        user.setProfileImage(fileStorage.saveProfileImage(file, userId));
+        UserDto result = userMapper.toDto(userRepository.save(user));
+        fileStorage.delete(oldImage);
+        return result;
     }
 
     private String blankToNull(String value) {
