@@ -11,9 +11,10 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 
 import { ProfileRoutingModule } from './profile-routing-module';
 import { Profile } from './profile';
+import { ChangePassword } from './change-password/change-password';
 
 @NgModule({
-  declarations: [Profile],
+  declarations: [Profile, ChangePassword],
   imports: [
     CommonModule,
     ReactiveFormsModule,

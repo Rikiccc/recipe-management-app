@@ -96,5 +96,9 @@
         }
       </mat-card-content>
     </mat-card>
+
+    @if (isOwn()) {
+      <app-change-password />
+    }
   }
 </div>
