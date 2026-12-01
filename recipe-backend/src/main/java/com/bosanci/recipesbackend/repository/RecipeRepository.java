@@ -11,16 +11,9 @@ import org.springframework.data.repository.query.Param;
 import java.time.LocalDateTime;
 
 public interface RecipeRepository extends JpaRepository<Recipe, Long> {
-
-    /** Newest recipes, sorted by Pageable. */
     @EntityGraph(attributePaths = {"author", "mealType", "dishType", "dietType"})
     Page<Recipe> findAllBy(Pageable pageable);
 
-    /**
-     * 
-     * Popular recipes: highest avg rating at the moment (last month)
-     * Recipes without rating are last
-     */
     @Query(value = """
             select r from Recipe r
             left join Rating rt on rt.recipe = r and rt.createdAt >= :since
@@ -29,4 +22,6 @@ public interface RecipeRepository extends JpaRepository<Recipe, Long> {
             """,
             countQuery = "select count(r) from Recipe r")
     Page<Recipe> findPopularSince(@Param("since") LocalDateTime since, Pageable pageable);
+
+    long countByAuthorId(Long authorId);
 }
