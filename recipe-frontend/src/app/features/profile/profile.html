@@ -1,1 +1,39 @@
-<p>profile works!</p>
+<div class="page">
+  @if (loading()) {
+    <div class="center-block" role="status">
+      <mat-spinner diameter="40"></mat-spinner>
+      <p>Učitavam profil...</p>
+    </div>
+  } @else if (error(); as message) {
+    <div class="notice error" role="alert">
+      <mat-icon>error_outline</mat-icon>
+      <p>{{ message }}</p>
+    </div>
+    <a mat-stroked-button routerLink="/home">Nazad na početnu</a>
+  } @else if (profile(); as p) {
+    <mat-card appearance="outlined" class="profile-card">
+      <div class="head">
+        @if (p.profileImage) {
+          <img class="avatar" [src]="p.profileImage" [alt]="'Profilna slika korisnika ' + p.username" />
+        } @else {
+          <span class="avatar placeholder" aria-hidden="true">{{ initial() }}</span>
+        }
+        <div class="info">
+          <h1>{{ p.username }}</h1>
+          @if (p.region) {
+            <p class="meta"><mat-icon>place</mat-icon>{{ p.region }}</p>
+          }
+          <p class="meta"><mat-icon>restaurant_menu</mat-icon>{{ p.recipeCount }} {{ recipeLabel() }}</p>
+        </div>
+      </div>
+      <mat-card-content>
+        <h2>O meni</h2>
+        @if (p.biography) {
+          <p class="bio">{{ p.biography }}</p>
+        } @else {
+          <p class="muted">Korisnik još nije napisao biografiju.</p>
+        }
+      </mat-card-content>
+    </mat-card>
+  }
+</div>
