@@ -24,9 +24,12 @@ export interface ResetPasswordRequest {
 export interface AuthResponse {
   token: string;
   tokenType: string;
-  /** ISO timestamp. */
   expiresAt: string;
   user: User;
+}
+
+export interface AvailabilityResponse {
+  available: boolean;
 }
 
 export interface MessageResponse {

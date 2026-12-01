@@ -6,9 +6,11 @@ import { Observable, catchError, of, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
   AuthResponse,
+  AvailabilityResponse,
   LoginRequest,
   MessageResponse,
   RegisterRequest,
+  ResetPasswordRequest,
   Role,
   User,
 } from '../models';
@@ -17,18 +19,10 @@ const STORAGE_KEY = 'recipes.session';
 
 interface Session {
   token: string;
-  /** Expiry as epoch milliseconds. */
   expiresAt: number;
   user: User;
 }
 
-/**
- * Keeps the logged in user and JWT, and talks to /api/auth.
- *
- * The session is kept in localStorage so it survives a page reload. Everything stored there can be
- * edited by the user, so it is only used to decide what the UI shows. The backend checks the token
- * on every request and is the one that really enforces access.
- */
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly http = inject(HttpClient);
@@ -44,7 +38,6 @@ export class AuthService {
 
   constructor() {
     if (this.isBrowser) {
-      // keep tabs in sync: login/logout in one tab is visible in the others
       window.addEventListener('storage', (event) => {
         if (event.key === STORAGE_KEY) {
           this.session.set(this.restore());
@@ -53,7 +46,6 @@ export class AuthService {
     }
   }
 
-  /** True while a token exists and has not expired. Safe to call from guards (synchronous). */
   isLoggedIn(): boolean {
     const session = this.session();
     if (!session) {
@@ -66,15 +58,20 @@ export class AuthService {
     return true;
   }
 
-  /** Whether the app currently holds any token, expired or not. Used by the 401 handler. */
   hasSession(): boolean {
     return this.session() !== null;
   }
 
-  // ------------------------------------------------------------------ API calls
-
   register(request: RegisterRequest): Observable<MessageResponse> {
     return this.http.post<MessageResponse>(`${this.baseUrl}/register`, request);
+  }
+
+  checkUsername(username: string): Observable<AvailabilityResponse> {
+    return this.http.get<AvailabilityResponse>(`${this.baseUrl}/check-username`, { params: { username } });
+  }
+
+  checkEmail(email: string): Observable<AvailabilityResponse> {
+    return this.http.get<AvailabilityResponse>(`${this.baseUrl}/check-email`, { params: { email } });
   }
 
   activate(token: string): Observable<MessageResponse> {
@@ -85,16 +82,20 @@ export class AuthService {
     return this.http.post<MessageResponse>(`${this.baseUrl}/resend-activation`, { email });
   }
 
+  forgotPassword(email: string): Observable<MessageResponse> {
+    return this.http.post<MessageResponse>(`${this.baseUrl}/forgot-password`, { email });
+  }
+
+  resetPassword(request: ResetPasswordRequest): Observable<MessageResponse> {
+    return this.http.post<MessageResponse>(`${this.baseUrl}/reset-password`, request);
+  }
+
   login(request: LoginRequest): Observable<AuthResponse> {
     return this.http
       .post<AuthResponse>(`${this.baseUrl}/login`, request)
       .pipe(tap((response) => this.startSession(response)));
   }
 
-  /**
-   * Logs out: tells the backend to revoke the token, and forgets it locally right away
-   * (even if the request fails, the user must end up logged out).
-   */
   logout(): void {
     const token = this.token();
     this.clearSession();
@@ -109,7 +110,6 @@ export class AuthService {
     void this.router.navigate(['/home']);
   }
 
-  /** Replaces the stored user, e.g. after the profile was edited. */
   updateUser(user: User): void {
     const current = this.session();
     if (current) {
@@ -117,19 +117,16 @@ export class AuthService {
     }
   }
 
-  /** Forgets the session without calling the backend (token already rejected or expired). */
   clearSession(): void {
     this.session.set(null);
     if (this.isBrowser) {
       try {
         localStorage.removeItem(STORAGE_KEY);
       } catch {
-        // storage blocked, nothing to clean
+        return;
       }
     }
   }
-
-  // ------------------------------------------------------------------ storage
 
   private startSession(response: AuthResponse): void {
     this.save({
@@ -145,7 +142,7 @@ export class AuthService {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
       } catch {
-        // storage blocked: user stays logged in until reload
+        return;
       }
     }
   }

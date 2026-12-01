@@ -25,6 +25,16 @@ public class AuthController {
         return authService.register(request);
     }
 
+    @GetMapping("/check-username")
+    public AvailabilityResponse checkUsername(@RequestParam String username) {
+        return authService.checkUsername(username);
+    }
+
+    @GetMapping("/check-email")
+    public AvailabilityResponse checkEmail(@RequestParam String email) {
+        return authService.checkEmail(email);
+    }
+
     @PostMapping("/activate")
     public MessageResponse activate(@Valid @RequestBody TokenRequest request) {
         return authService.activate(request.token());
@@ -44,6 +54,22 @@ public class AuthController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void logout(@AuthenticationPrincipal AuthenticatedUser user) {
         authService.logout(user);
+    }
+
+    @PostMapping("/forgot-password")
+    public MessageResponse forgotPassword(@Valid @RequestBody EmailRequest request) {
+        return authService.forgotPassword(request.email());
+    }
+
+    @PostMapping("/reset-password")
+    public MessageResponse resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        return authService.resetPassword(request);
+    }
+
+    @PostMapping("/change-password")
+    public AuthResponse changePassword(@AuthenticationPrincipal AuthenticatedUser user,
+                                       @Valid @RequestBody ChangePasswordRequest request) {
+        return authService.changePassword(user.id(), request);
     }
 
     @GetMapping("/me")

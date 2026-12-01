@@ -45,15 +45,12 @@ public class AuthService {
     private final EmailService emailService;
     private final UserMapper userMapper;
 
-    /** Valid hash that no password matches. Checked when the user doesn't exist so timing doesn't reveal that. */
     private String dummyHash;
 
     @PostConstruct
     void init() {
         dummyHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
-
-    // ---------------------------------------------------------------- registration
 
     @Transactional
     public MessageResponse register(RegisterRequest request) {
@@ -77,6 +74,16 @@ public class AuthService {
 
         emailService.sendActivation(user, tokenService.issue(user, TokenType.ACTIVATION, ACTIVATION_LIFETIME));
         return new MessageResponse("Registracija je uspešna. Proverite e-poštu i aktivirajte nalog.");
+    }
+
+    @Transactional(readOnly = true)
+    public AvailabilityResponse checkUsername(String username) {
+        return new AvailabilityResponse(!userRepository.existsByUsernameIgnoreCase(username.trim()));
+    }
+
+    @Transactional(readOnly = true)
+    public AvailabilityResponse checkEmail(String email) {
+        return new AvailabilityResponse(!userRepository.existsByEmailIgnoreCase(normalizeEmail(email)));
     }
 
     @Transactional
@@ -127,7 +134,41 @@ public class AuthService {
                 LocalDateTime.ofInstant(principal.tokenExpiresAt(), ZoneId.systemDefault())));
     }
 
-    // ---------------------------------------------------------------- current user
+    @Transactional
+    public MessageResponse forgotPassword(String email) {
+        userRepository.findByEmailIgnoreCase(normalizeEmail(email))
+                .filter(User::isEnabled)
+                .ifPresent(user -> emailService.sendPasswordReset(user,
+                        tokenService.issue(user, TokenType.PASSWORD_RESET, RESET_LIFETIME)));
+        return new MessageResponse("Ako nalog sa tom e-poštom postoji, poslali smo link za resetovanje lozinke.");
+    }
+
+    @Transactional
+    public MessageResponse resetPassword(ResetPasswordRequest request) {
+        User user = tokenService.redeem(request.token(), TokenType.PASSWORD_RESET);
+        user.setPassword(passwordEncoder.encode(request.newPassword()));
+        user.incrementTokenVersion();
+        userRepository.save(user);
+        return new MessageResponse("Lozinka je promenjena. Sada se možete prijaviti.");
+    }
+
+    @Transactional
+    public AuthResponse changePassword(Long userId, ChangePasswordRequest request) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Korisnik", userId));
+
+        if (!passwordEncoder.matches(request.currentPassword(), user.getPassword())) {
+            throw new BadRequestException("Trenutna lozinka nije ispravna.");
+        }
+        if (request.currentPassword().equals(request.newPassword())) {
+            throw new BadRequestException("Nova lozinka mora da se razlikuje od trenutne.");
+        }
+
+        user.setPassword(passwordEncoder.encode(request.newPassword()));
+        user.incrementTokenVersion();
+        userRepository.save(user);
+        return authResponse(user);
+    }
 
     @Transactional(readOnly = true)
     public UserDto me(Long userId) {
@@ -135,8 +176,6 @@ public class AuthService {
                 .map(userMapper::toDto)
                 .orElseThrow(() -> new ResourceNotFoundException("Korisnik", userId));
     }
-
-    // ---------------------------------------------------------------- helpers
 
     private AuthResponse authResponse(User user) {
         IssuedToken issued = jwtService.issue(user);

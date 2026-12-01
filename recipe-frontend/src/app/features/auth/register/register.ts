@@ -1,6 +1,14 @@
 import { Component, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, Validators } from '@angular/forms';
-import { AuthService, controlError, fieldsMatch, passwordRules, usernameRules } from '../../../core/auth';
+import {
+  AuthService,
+  controlError,
+  emailAvailable,
+  fieldsMatch,
+  passwordRules,
+  usernameAvailable,
+  usernameRules,
+} from '../../../core/auth';
 import { applyFieldErrors, toErrorMessage } from '../../../core/services/api-error.util';
 
 @Component({
@@ -17,8 +25,20 @@ export class Register {
 
   readonly form = this.fb.group(
     {
-      username: ['', [Validators.required, Validators.minLength(3), Validators.maxLength(30), usernameRules]],
-      email: ['', [Validators.required, Validators.email, Validators.maxLength(254)]],
+      username: [
+        '',
+        {
+          validators: [Validators.required, Validators.minLength(3), Validators.maxLength(30), usernameRules],
+          asyncValidators: [usernameAvailable(this.auth)],
+        },
+      ],
+      email: [
+        '',
+        {
+          validators: [Validators.required, Validators.email, Validators.maxLength(254)],
+          asyncValidators: [emailAvailable(this.auth)],
+        },
+      ],
       password: ['', [Validators.required, passwordRules]],
       confirmPassword: ['', [Validators.required]],
     },
@@ -30,11 +50,10 @@ export class Register {
   readonly done = signal<string | null>(null);
   readonly hidePassword = signal(true);
 
-  /** E-mail the activation link was sent to (shown after success). */
   sentTo = '';
 
   submit(): void {
-    if (this.form.invalid || this.loading()) {
+    if (this.form.invalid || this.form.pending || this.loading()) {
       this.form.markAllAsTouched();
       return;
     }
