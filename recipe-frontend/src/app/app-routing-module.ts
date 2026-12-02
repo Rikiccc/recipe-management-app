@@ -41,6 +41,12 @@ const routes: Routes = [
     loadChildren: () => import('./features/reports/reports-module').then((m) => m.ReportsModule),
   },
   {
+    path: 'admin/users',
+    canActivate: [adminGuard],
+    loadChildren: () =>
+      import('./features/admin-users/admin-users-module').then((m) => m.AdminUsersModule),
+  },
+  {
     path: 'admin',
     canActivate: [adminGuard],
     loadChildren: () => import('./features/admin/admin-module').then((m) => m.AdminModule),

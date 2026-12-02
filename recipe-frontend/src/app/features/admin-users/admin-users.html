@@ -1,0 +1,92 @@
+<div class="page">
+  <div class="header">
+    <h1>Korisnici</h1>
+    <p>Pregled korisnika i dodela administratorske uloge.</p>
+  </div>
+
+  <mat-form-field appearance="outline" class="search">
+    <mat-label>Pretraga po korisničkom imenu ili e-pošti</mat-label>
+    <input matInput [formControl]="search" />
+    <mat-icon matSuffix>search</mat-icon>
+  </mat-form-field>
+
+  @if (error(); as message) {
+    <div class="notice error" role="alert">
+      <mat-icon>error_outline</mat-icon>
+      <p>{{ message }}</p>
+      <button mat-button type="button" (click)="retry()">Pokušaj ponovo</button>
+    </div>
+  }
+
+  <div class="table-wrapper mat-elevation-z2">
+    @if (loading()) {
+      <div class="loading" role="status"><mat-spinner diameter="32"></mat-spinner></div>
+    }
+    <table mat-table [dataSource]="rows()">
+      <ng-container matColumnDef="user">
+        <th mat-header-cell *matHeaderCellDef>Korisnik</th>
+        <td mat-cell *matCellDef="let row">
+          <a class="user-link" [routerLink]="['/profile', row.id]">
+            @if (row.profileImage) {
+              <img class="avatar" [src]="row.profileImage" alt="" />
+            } @else {
+              <span class="avatar placeholder" aria-hidden="true">{{ row.username.charAt(0).toUpperCase() }}</span>
+            }
+            {{ row.username }}
+          </a>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="email">
+        <th mat-header-cell *matHeaderCellDef>E-pošta</th>
+        <td mat-cell *matCellDef="let row">{{ row.email }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="role">
+        <th mat-header-cell *matHeaderCellDef>Uloga</th>
+        <td mat-cell *matCellDef="let row">
+          <span class="role" [class.admin]="row.role === 'ADMIN'">
+            {{ row.role === 'ADMIN' ? 'Administrator' : 'Korisnik' }}
+          </span>
+          @if (!row.enabled) {
+            <span class="role inactive">Neaktiviran</span>
+          }
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="actions">
+        <th mat-header-cell *matHeaderCellDef></th>
+        <td mat-cell *matCellDef="let row">
+          @if (row.role !== 'ADMIN') {
+            <button
+              mat-stroked-button
+              type="button"
+              [disabled]="!row.enabled || grantingId() === row.id"
+              (click)="grantAdmin(row)"
+            >
+              Postavi za admina
+            </button>
+          }
+        </td>
+      </ng-container>
+
+      <tr mat-header-row *matHeaderRowDef="columns"></tr>
+      <tr mat-row *matRowDef="let row; columns: columns"></tr>
+
+      <tr class="mat-row" *matNoDataRow>
+        <td class="mat-cell empty" [attr.colspan]="columns.length">
+          {{ loading() ? '' : 'Nema korisnika koji odgovaraju pretrazi.' }}
+        </td>
+      </tr>
+    </table>
+
+    <mat-paginator
+      [length]="total()"
+      [pageIndex]="pageIndex()"
+      [pageSize]="pageSize()"
+      [pageSizeOptions]="[10, 20, 50]"
+      (page)="onPage($event)"
+      aria-label="Stranice korisnika"
+    ></mat-paginator>
+  </div>
+</div>

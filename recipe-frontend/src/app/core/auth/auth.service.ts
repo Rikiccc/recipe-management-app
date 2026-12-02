@@ -7,6 +7,7 @@ import { environment } from '../../../environments/environment';
 import {
   AuthResponse,
   AvailabilityResponse,
+  ChangePasswordRequest,
   LoginRequest,
   MessageResponse,
   RegisterRequest,
@@ -88,6 +89,12 @@ export class AuthService {
 
   resetPassword(request: ResetPasswordRequest): Observable<MessageResponse> {
     return this.http.post<MessageResponse>(`${this.baseUrl}/reset-password`, request);
+  }
+
+  changePassword(request: ChangePasswordRequest): Observable<AuthResponse> {
+    return this.http
+      .post<AuthResponse>(`${this.baseUrl}/change-password`, request)
+      .pipe(tap((response) => this.startSession(response)));
   }
 
   login(request: LoginRequest): Observable<AuthResponse> {

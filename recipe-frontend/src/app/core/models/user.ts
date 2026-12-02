@@ -1,8 +1,5 @@
 import { Role } from './role';
 
-/**
- * User as seen by frontend (no password)
- */
 export interface User {
   id: number;
   username: string;
@@ -12,4 +9,18 @@ export interface User {
   profileImage?: string;
   region?: string;
   biography?: string;
+}
+
+export interface UserProfile {
+  id: number;
+  username: string;
+  profileImage: string | null;
+  region: string | null;
+  biography: string | null;
+  recipeCount: number;
+}
+
+export interface UpdateProfileRequest {
+  region: string;
+  biography: string;
 }
