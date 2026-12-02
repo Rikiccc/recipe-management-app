@@ -156,10 +156,10 @@ export class Admin implements OnInit, AfterViewInit {
     const dialogRef = this.dialog.open(ConfirmDialog, {
       width: '400px',
       data: {
-        title: 'Confirm Deletion',
-        message: `Are you sure you want to delete "${item.name}"?`,
-        confirmText: 'Delete',
-        cancelText: 'Cancel'
+        title: 'Potvrda brisanja',
+        message: `Da li ste sigurni da želite da obrišete "${item.name}"?`,
+        confirmText: 'Obriši',
+        cancelText: 'Otkaži'
       }
     });
 

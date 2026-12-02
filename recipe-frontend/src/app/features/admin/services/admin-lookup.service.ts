@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, tap } from 'rxjs';
 import { LookupService } from '../../../core/services/lookup.service';
+import { environment } from '../../../../environments/environment';
 
 export interface LookupItem {
   id: number;
@@ -21,7 +22,7 @@ export type LookupCategoryKey =
 export class AdminLookupService {
   private readonly http = inject(HttpClient);
   private readonly lookupService = inject(LookupService);
-  private readonly baseUrl = 'http://localhost:8080/api';
+  private readonly baseUrl = environment.apiUrl;
 
   getAll(category: LookupCategoryKey): Observable<LookupItem[]> {
     return this.http.get<LookupItem[]>(`${this.baseUrl}/${category}`);

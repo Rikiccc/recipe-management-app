@@ -83,7 +83,7 @@ export class AdminUsers {
         data: {
           title: 'Postavi za administratora',
           message: `Korisnik ${user.username} će dobiti pristup svim administratorskim funkcijama. Nastaviti?`,
-          confirmLabel: 'Postavi za admina',
+          confirmText: 'Postavi za admina',
         },
       })
       .afterClosed()
