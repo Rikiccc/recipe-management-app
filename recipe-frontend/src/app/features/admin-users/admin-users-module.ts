@@ -21,7 +21,7 @@ const routes: Routes = [{ path: '', component: AdminUsers, title: 'Korisnici' }]
 @NgModule({
   declarations: [AdminUsers],
   imports: [
-    SharedModule
+    SharedModule,
     CommonModule,
     ReactiveFormsModule,
     RouterModule.forChild(routes),
