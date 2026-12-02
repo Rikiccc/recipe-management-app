@@ -11,15 +11,17 @@ import { MatPaginatorModule } from '@angular/material/paginator';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatTableModule } from '@angular/material/table';
+import { SharedModule } from '../../shared/shared-module';
 
 import { AdminUsers } from './admin-users';
-import { ConfirmDialog } from './confirm-dialog/confirm-dialog';
+
 
 const routes: Routes = [{ path: '', component: AdminUsers, title: 'Korisnici' }];
 
 @NgModule({
-  declarations: [AdminUsers, ConfirmDialog],
+  declarations: [AdminUsers],
   imports: [
+    SharedModule
     CommonModule,
     ReactiveFormsModule,
     RouterModule.forChild(routes),

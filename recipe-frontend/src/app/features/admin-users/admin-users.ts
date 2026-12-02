@@ -8,7 +8,7 @@ import { EMPTY, Subject, catchError, debounceTime, distinctUntilChanged, switchM
 import { User } from '../../core/models';
 import { AdminUserService } from '../../core/services/admin-user.service';
 import { toErrorMessage } from '../../core/services/api-error.util';
-import { ConfirmDialog } from './confirm-dialog/confirm-dialog';
+import { ConfirmDialog } from '../../shared/components/confirm-dialog/confirm-dialog';
 
 @Component({
   selector: 'app-admin-users',
