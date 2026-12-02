@@ -28,13 +28,13 @@ public class CategoryRequestController {
             @AuthenticationPrincipal AuthenticatedUser user,
             @Valid @RequestBody CreateCategoryRequestDto request
     ) {
-        return categoryRequestService.createRequest(user.getId(), request);
+        return categoryRequestService.createRequest(user.id(), request);
     }
 
     @GetMapping("/category-requests/my")
     @PreAuthorize("isAuthenticated()")
     public List<CategoryRequestDto> getMyRequests(@AuthenticationPrincipal AuthenticatedUser user) {
-        return categoryRequestService.getMyRequests(user.getId());
+        return categoryRequestService.getMyRequests(user.id());
     }
 
     @GetMapping("/admin/category-requests")
