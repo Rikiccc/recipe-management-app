@@ -1,0 +1,22 @@
+<h2 mat-dialog-title>Odbijanje predloga kategorije</h2>
+
+<form [formGroup]="form" (ngSubmit)="submit()">
+  <mat-dialog-content>
+    <p>Unesite razlog odbijanja predloga <strong>{{ data.proposedCategoryName }}</strong>:</p>
+    <mat-form-field appearance="outline" class="full-width">
+      <mat-label>Razlog odbijanja</mat-label>
+      <textarea matInput rows="3" formControlName="adminComment" placeholder="Unesite obrazloženje..."></textarea>
+      @if (form.controls.adminComment.hasError('required')) {
+        <mat-error>Razlog odbijanja je obavezan.</mat-error>
+      }
+      @if (form.controls.adminComment.hasError('minlength')) {
+        <mat-error>Razlog mora imati najmanje 3 karaktera.</mat-error>
+      }
+    </mat-form-field>
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" (click)="dialogRef.close()">Otkaži</button>
+    <button mat-flat-button color="warn" type="submit" [disabled]="form.invalid">Odbij</button>
+  </mat-dialog-actions>
+</form>
