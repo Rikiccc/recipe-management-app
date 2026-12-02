@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, tap } from 'rxjs';
 import { LookupService } from '../../../core/services/lookup.service';
+import { environment } from '../../../../environments/environment';
 
 export type CategoryRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'REASSIGNED';
 
@@ -36,7 +37,7 @@ export interface ResolveCategoryRequestPayload {
 export class CategoryRequestService {
   private readonly http = inject(HttpClient);
   private readonly lookupService = inject(LookupService);
-  private readonly baseUrl = 'http://localhost:8080/api';
+  private readonly baseUrl = environment.apiUrl;
 
   create(payload: CreateCategoryRequestPayload): Observable<CategoryRequestItem> {
     return this.http.post<CategoryRequestItem>(`${this.baseUrl}/category-requests`, payload);
