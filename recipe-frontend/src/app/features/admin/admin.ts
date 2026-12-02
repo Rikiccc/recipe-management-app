@@ -9,7 +9,15 @@ import {
   LookupCategoryKey,
   LookupItem
 } from './services/admin-lookup.service';
+import {
+  CategoryRequestItem,
+  CategoryRequestService
+} from './services/category-request.service';
 import { LookupDialog, LookupDialogData } from './lookup-dialog/lookup-dialog';
+import {
+  RejectRequestDialog,
+  RejectRequestDialogData
+} from './reject-request-dialog/reject-request-dialog';
 import { ConfirmDialog } from '../../shared/components/confirm-dialog/confirm-dialog';
 
 interface LookupTab {
@@ -26,6 +34,7 @@ interface LookupTab {
 })
 export class Admin implements OnInit, AfterViewInit {
   private readonly adminLookupService = inject(AdminLookupService);
+  private readonly categoryRequestService = inject(CategoryRequestService);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
 
@@ -47,6 +56,10 @@ export class Admin implements OnInit, AfterViewInit {
   searchValue = '';
   loading = false;
 
+  categoryRequests: CategoryRequestItem[] = [];
+  existingCategories: LookupItem[] = [];
+  loadingRequests = false;
+
   @ViewChild(MatSort) sort!: MatSort;
   @ViewChild(MatPaginator) paginator!: MatPaginator;
 
@@ -58,6 +71,8 @@ export class Admin implements OnInit, AfterViewInit {
     this.dataSource.filterPredicate = (item: LookupItem, filter: string): boolean =>
       item.name.toLowerCase().includes(filter) || item.id.toString().includes(filter);
     this.loadCurrentTabData();
+    this.loadCategoryRequests();
+    this.loadExistingCategories();
   }
 
   ngAfterViewInit(): void {
@@ -97,6 +112,28 @@ export class Admin implements OnInit, AfterViewInit {
     });
   }
 
+  loadExistingCategories(): void {
+    this.adminLookupService.getAll('ingredient-categories').subscribe({
+      next: (items: LookupItem[]) => {
+        this.existingCategories = items;
+      }
+    });
+  }
+
+  loadCategoryRequests(): void {
+    this.loadingRequests = true;
+    this.categoryRequestService.getAllForAdmin().subscribe({
+      next: (items: CategoryRequestItem[]) => {
+        this.categoryRequests = items;
+        this.loadingRequests = false;
+      },
+      error: (err: { error?: { message?: string } }) => {
+        this.loadingRequests = false;
+        this.showMessage(err?.error?.message || 'Failed to load category proposals.');
+      }
+    });
+  }
+
   openCreateDialog(): void {
     const dialogData: LookupDialogData = {
       mode: 'create',
@@ -116,6 +153,7 @@ export class Admin implements OnInit, AfterViewInit {
         next: () => {
           this.showMessage('Item created successfully.');
           this.loadCurrentTabData();
+          this.loadExistingCategories();
         },
         error: (err: { error?: { message?: string } }) => {
           this.showMessage(err?.error?.message || 'Failed to create item.');
@@ -144,6 +182,7 @@ export class Admin implements OnInit, AfterViewInit {
         next: () => {
           this.showMessage('Item updated successfully.');
           this.loadCurrentTabData();
+          this.loadExistingCategories();
         },
         error: (err: { error?: { message?: string } }) => {
           this.showMessage(err?.error?.message || 'Failed to update item.');
@@ -171,12 +210,76 @@ export class Admin implements OnInit, AfterViewInit {
         next: () => {
           this.showMessage('Item deleted successfully.');
           this.loadCurrentTabData();
+          this.loadExistingCategories();
         },
         error: (err: { error?: { message?: string } }) => {
           this.showMessage(err?.error?.message || 'Failed to delete item.');
         }
       });
     });
+  }
+
+  approveRequest(req: CategoryRequestItem): void {
+    this.categoryRequestService.resolve(req.id, { action: 'APPROVE' }).subscribe({
+      next: () => {
+        this.showMessage(`Kategorija "${req.proposedCategoryName}" je odobrena i kreirana.`);
+        this.loadCategoryRequests();
+        this.loadCurrentTabData();
+        this.loadExistingCategories();
+      },
+      error: (err: { error?: { message?: string } }) => {
+        this.showMessage(err?.error?.message || 'Greška pri odobravanju predloga.');
+      }
+    });
+  }
+
+  openRejectDialog(req: CategoryRequestItem): void {
+    const dialogData: RejectRequestDialogData = {
+      proposedCategoryName: req.proposedCategoryName
+    };
+
+    const dialogRef = this.dialog.open(RejectRequestDialog, {
+      width: '420px',
+      data: dialogData
+    });
+
+    dialogRef.afterClosed().subscribe((adminComment?: string) => {
+      if (!adminComment) {
+        return;
+      }
+      this.categoryRequestService
+        .resolve(req.id, { action: 'REJECT', adminComment })
+        .subscribe({
+          next: () => {
+            this.showMessage('Predlog kategorije je odbijen.');
+            this.loadCategoryRequests();
+          },
+          error: (err: { error?: { message?: string } }) => {
+            this.showMessage(err?.error?.message || 'Greška pri odbijanju predloga.');
+          }
+        });
+    });
+  }
+
+  reassignRequest(req: CategoryRequestItem, existingCategoryId: number): void {
+    if (!existingCategoryId) {
+      return;
+    }
+    this.categoryRequestService
+      .resolve(req.id, {
+        action: 'REASSIGN',
+        existingCategoryId,
+        adminComment: 'Dodeljena postojeća kategorija.'
+      })
+      .subscribe({
+        next: () => {
+          this.showMessage('Predlogu je dodeljena postojeća kategorija.');
+          this.loadCategoryRequests();
+        },
+        error: (err: { error?: { message?: string } }) => {
+          this.showMessage(err?.error?.message || 'Greška pri dodeli postojeće kategorije.');
+        }
+      });
   }
 
   private showMessage(message: string): void {

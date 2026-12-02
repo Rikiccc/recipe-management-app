@@ -1,0 +1,42 @@
+<h2 mat-dialog-title>Predloži novu kategoriju sastojaka</h2>
+
+<form [formGroup]="form" (ngSubmit)="submit()">
+  <mat-dialog-content class="proposal-content">
+    <mat-form-field appearance="outline" class="full-width">
+      <mat-label>Naziv sastojka / namirnice</mat-label>
+      <input matInput formControlName="itemName" placeholder="npr. Tofu, čija semenke..." />
+      @if (form.controls.itemName.hasError('required')) {
+        <mat-error>Naziv sastojka je obavezan.</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="full-width">
+      <mat-label>Predloženi naziv kategorije</mat-label>
+      <input
+        matInput
+        formControlName="proposedCategoryName"
+        placeholder="npr. Biljni izvori proteina"
+      />
+      @if (form.controls.proposedCategoryName.hasError('required')) {
+        <mat-error>Naziv predložene kategorije je obavezan.</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="full-width">
+      <mat-label>Obrazloženje (opciono)</mat-label>
+      <textarea
+        matInput
+        rows="3"
+        formControlName="explanation"
+        placeholder="Objasnite zašto postojeće kategorije ne odgovaraju ovom sastojku..."
+      ></textarea>
+    </mat-form-field>
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" (click)="dialogRef.close()">Otkaži</button>
+    <button mat-flat-button color="primary" type="submit" [disabled]="form.invalid || submitting">
+      Pošalji predlog
+    </button>
+  </mat-dialog-actions>
+</form>

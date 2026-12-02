@@ -83,4 +83,77 @@
 
     <mat-paginator [pageSize]="5" [pageSizeOptions]="[5, 10, 25]" showFirstLastButtons></mat-paginator>
   </div>
+
+  <div class="requests-section">
+    <h2>Predlozi novih kategorija namirnica</h2>
+    <p>Pregled korisničkih predloga novih kategorija i odobravanje, odbijanje ili dodela postojeće kategorije.</p>
+
+    @if (loadingRequests) {
+      <div class="loading-box">
+        <mat-spinner diameter="32"></mat-spinner>
+      </div>
+    } @else if (categoryRequests.length === 0) {
+      <p class="empty-proposals">Trenutno nema pristiglih predloga.</p>
+    } @else {
+      <div class="table-wrapper">
+        <table class="requests-table">
+          <thead>
+            <tr>
+              <th>Namirnica</th>
+              <th>Predložena kategorija</th>
+              <th>Objašnjenje</th>
+              <th>Korisnik</th>
+              <th>Status</th>
+              <th>Akcije</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (req of categoryRequests; track req.id) {
+              <tr>
+                <td>{{ req.itemName }}</td>
+                <td><strong>{{ req.proposedCategoryName }}</strong></td>
+                <td>{{ req.explanation || '-' }}</td>
+                <td>{{ req.requestedByUsername }}</td>
+                <td>
+                  <span class="status-badge" [attr.data-status]="req.status">{{ req.status }}</span>
+                </td>
+                <td class="request-actions">
+                  @if (req.status === 'PENDING') {
+                    <button
+                      mat-stroked-button
+                      color="primary"
+                      type="button"
+                      (click)="approveRequest(req)"
+                    >
+                      Odobri
+                    </button>
+                    <button
+                      mat-stroked-button
+                      color="warn"
+                      type="button"
+                      (click)="openRejectDialog(req)"
+                    >
+                      Odbij
+                    </button>
+                    <mat-form-field appearance="outline" class="reassign-select">
+                      <mat-label>Dodeli postojeću</mat-label>
+                      <mat-select (selectionChange)="reassignRequest(req, $event.value)">
+                        @for (cat of existingCategories; track cat.id) {
+                          <mat-option [value]="cat.id">{{ cat.name }}</mat-option>
+                        }
+                      </mat-select>
+                    </mat-form-field>
+                  } @else {
+                    <span class="resolved-info">
+                      {{ req.assignedCategoryName || req.adminComment || 'Obrađeno' }}
+                    </span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </div>
 </section>
