@@ -1,15 +1,28 @@
-<h2 mat-dialog-title>{{ data.title }}</h2>
-<mat-dialog-content class="dialog-content">
-  <mat-form-field appearance="outline" class="full-width">
-    <mat-label>{{ data.label }}</mat-label>
-    <input matInput [formControl]="nameControl" placeholder="Unesite naziv..." />
-    <mat-error *ngIf="nameControl.hasError('required')">Naziv je obavezan.</mat-error>
-    <mat-error *ngIf="nameControl.hasError('minlength')">Minimum 2 karaktera.</mat-error>
-  </mat-form-field>
-</mat-dialog-content>
-<mat-dialog-actions align="end">
-  <button mat-button (click)="onCancel()">Otkaži</button>
-  <button mat-flat-button color="primary" [disabled]="nameControl.invalid" (click)="onSave()">
-    Sačuvaj
-  </button>
-</mat-dialog-actions>
+<h2 mat-dialog-title>
+  {{ data.mode === 'create' ? 'Add' : 'Edit' }} {{ data.categoryLabel }}
+</h2>
+
+<form [formGroup]="form" (ngSubmit)="submit()">
+  <mat-dialog-content>
+    <mat-form-field appearance="outline" class="full-width">
+      <mat-label>Name</mat-label>
+      <input matInput formControlName="name" placeholder="Enter name..." />
+      @if (form.controls.name.hasError('required')) {
+        <mat-error>Name is required.</mat-error>
+      }
+      @if (form.controls.name.hasError('minlength')) {
+        <mat-error>Name must be at least 2 characters long.</mat-error>
+      }
+      @if (form.controls.name.hasError('maxlength')) {
+        <mat-error>Name cannot exceed 80 characters.</mat-error>
+      }
+    </mat-form-field>
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" (click)="dialogRef.close()">Cancel</button>
+    <button mat-flat-button color="primary" type="submit" [disabled]="form.invalid">
+      Save
+    </button>
+  </mat-dialog-actions>
+</form>

@@ -1,10 +1,10 @@
-import { Component, Inject } from '@angular/core';
-import { FormControl, Validators } from '@angular/forms';
+import { Component, inject } from '@angular/core';
+import { FormBuilder, Validators } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 
 export interface LookupDialogData {
-  title: string;
-  label: string;
+  mode: 'create' | 'edit';
+  categoryLabel: string;
   initialName?: string;
 }
 
@@ -15,25 +15,27 @@ export interface LookupDialogData {
   styleUrl: './lookup-dialog.scss'
 })
 export class LookupDialog {
-  nameControl: FormControl<string>;
+  private readonly fb = inject(FormBuilder);
+  readonly dialogRef = inject(MatDialogRef<LookupDialog>);
+  readonly data = inject<LookupDialogData>(MAT_DIALOG_DATA);
 
-  constructor(
-    public dialogRef: MatDialogRef<LookupDialog>,
-    @Inject(MAT_DIALOG_DATA) public data: LookupDialogData
-  ) {
-    this.nameControl = new FormControl(data.initialName || '', {
-      nonNullable: true,
-      validators: [Validators.required, Validators.minLength(2), Validators.maxLength(100)]
-    });
-  }
+  readonly form = this.fb.group({
+    name: [
+      this.data.initialName ?? '',
+      [Validators.required, Validators.minLength(2), Validators.maxLength(80)]
+    ]
+  });
 
-  onCancel(): void {
-    this.dialogRef.close();
-  }
-
-  onSave(): void {
-    if (this.nameControl.valid) {
-      this.dialogRef.close(this.nameControl.value.trim());
+  submit(): void {
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      return;
     }
+    const trimmed = (this.form.value.name ?? '').trim();
+    if (trimmed.length < 2) {
+      this.form.controls.name.setErrors({ minlength: true });
+      return;
+    }
+    this.dialogRef.close(trimmed);
   }
 }
