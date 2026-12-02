@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
-import { environment } from '../../../../environments/environment';
+import { Observable, tap } from 'rxjs';
+import { LookupService } from '../../../core/services/lookup.service';
 
 export interface LookupItem {
   id: number;
@@ -20,22 +20,28 @@ export type LookupCategoryKey =
 })
 export class AdminLookupService {
   private readonly http = inject(HttpClient);
-  private readonly baseUrl = environment.apiUrl;
+  private readonly lookupService = inject(LookupService);
+  private readonly baseUrl = 'http://localhost:8080/api';
 
   getAll(category: LookupCategoryKey): Observable<LookupItem[]> {
     return this.http.get<LookupItem[]>(`${this.baseUrl}/${category}`);
   }
 
-  // Authorization header (Bearer JWT) is added by authInterceptor.
   create(category: LookupCategoryKey, name: string): Observable<LookupItem> {
-    return this.http.post<LookupItem>(`${this.baseUrl}/admin/${category}`, { name });
+    return this.http
+      .post<LookupItem>(`${this.baseUrl}/admin/${category}`, { name })
+      .pipe(tap(() => this.lookupService.clearCache()));
   }
 
   update(category: LookupCategoryKey, id: number, name: string): Observable<LookupItem> {
-    return this.http.put<LookupItem>(`${this.baseUrl}/admin/${category}/${id}`, { name });
+    return this.http
+      .put<LookupItem>(`${this.baseUrl}/admin/${category}/${id}`, { name })
+      .pipe(tap(() => this.lookupService.clearCache()));
   }
 
   delete(category: LookupCategoryKey, id: number): Observable<void> {
-    return this.http.delete<void>(`${this.baseUrl}/admin/${category}/${id}`);
+    return this.http
+      .delete<void>(`${this.baseUrl}/admin/${category}/${id}`)
+      .pipe(tap(() => this.lookupService.clearCache()));
   }
 }
