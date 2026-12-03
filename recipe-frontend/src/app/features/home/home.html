@@ -34,22 +34,72 @@
       </ng-template>
     </mat-tab>
 
-    <mat-tab label="Mogu da pripremim">
-      <ng-template matTabContent>
-        <mat-card class="info" appearance="outlined">
-          <mat-card-content>
-            <mat-icon>kitchen</mat-icon>
-            <div>
-              <h3>Recepti od namirnica koje imate</h3>
-              <p>
-                Ovde će se prikazivati recepti koje možete odmah da pripremite na osnovu vaše
-                evidencije namirnica. Prijavite se i dodajte namirnice koje imate kod kuće.
-              </p>
+    @if (loggedIn()) {
+      <mat-tab label="Mogu da pripremim">
+        <ng-template matTabContent>
+          <p class="hint">
+            Recepti za koje imate sve namirnice ili vam nedostaje najviše {{ maxMissing }}.
+          </p>
+
+          <div class="pantry">
+            <span class="pantry-label"><mat-icon>kitchen</mat-icon>Vaše namirnice:</span>
+            <mat-chip-set aria-label="Vaše namirnice">
+              @for (ingredient of pantry; track ingredient) {
+                <mat-chip>{{ ingredient }}</mat-chip>
+              }
+            </mat-chip-set>
+          </div>
+
+          @let state = available();
+          @if (state.loading && !state.items.length) {
+            <div class="center">
+              <mat-spinner diameter="40"></mat-spinner>
             </div>
-          </mat-card-content>
-        </mat-card>
-      </ng-template>
-    </mat-tab>
+          } @else if (state.error) {
+            <mat-card class="info error" appearance="outlined">
+              <mat-card-content>
+                <mat-icon>cloud_off</mat-icon>
+                <div>
+                  <p>{{ state.error }}</p>
+                  <button mat-stroked-button (click)="loadAvailable()">
+                    <mat-icon>refresh</mat-icon>
+                    Pokušaj ponovo
+                  </button>
+                </div>
+              </mat-card-content>
+            </mat-card>
+          } @else if (state.loaded && !state.items.length) {
+            <p class="empty">Nema recepata koje možete da pripremite od namirnica koje imate.</p>
+          } @else {
+            <div class="grid" [class.dimmed]="state.loading">
+              @for (item of state.items; track item.recipe.id) {
+                <app-recipe-card [recipe]="item.recipe">
+                  @if (item.missingIngredients.length === 0) {
+                    <span recipeBadge class="badge ready">
+                      <mat-icon>check_circle</mat-icon>
+                      Imate sve namirnice
+                    </span>
+                  } @else {
+                    <span recipeBadge class="badge missing">
+                      <mat-icon>shopping_basket</mat-icon>
+                      Nedostaje: {{ item.missingIngredients.join(', ') }}
+                    </span>
+                  }
+                </app-recipe-card>
+              }
+            </div>
+            <mat-paginator
+              [length]="state.total"
+              [pageIndex]="state.page"
+              [pageSize]="state.size"
+              [pageSizeOptions]="pageSizeOptions"
+              (page)="onAvailablePage($event)"
+              aria-label="Izbor stranice"
+            ></mat-paginator>
+          }
+        </ng-template>
+      </mat-tab>
+    }
   </mat-tab-group>
 </section>
 

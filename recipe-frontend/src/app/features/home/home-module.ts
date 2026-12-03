@@ -7,6 +7,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatCardModule } from '@angular/material/card';
+import { MatChipsModule } from '@angular/material/chips';
 
 import { HomeRoutingModule } from './home-routing-module';
 import { Home } from './home';
@@ -25,6 +26,7 @@ import { SharedModule } from '../../shared/shared-module';
     MatButtonModule,
     MatIconModule,
     MatCardModule,
+    MatChipsModule,
   ],
 })
 export class HomeModule {}

@@ -1,8 +1,13 @@
-import { Component, afterNextRender, inject, signal } from '@angular/core';
+import { Component, afterNextRender, computed, inject, signal } from '@angular/core';
 import { PageEvent } from '@angular/material/paginator';
 import { Observable } from 'rxjs';
-import { Page, RecipeSummary } from '../../core/models';
+import { Page, PreparableRecipe, RecipeSummary } from '../../core/models';
+import { AuthService } from '../../core/auth';
 import { RecipeService } from '../../core/services/recipe.service';
+import {
+  MAX_MISSING_INGREDIENTS,
+  PreparableRecipeService,
+} from '../../core/services/preparable-recipe.service';
 import { toErrorMessage } from '../../core/services/api-error.util';
 
 
@@ -11,6 +16,17 @@ type HomeTab = RecipeTab | 'available';
 
 interface RecipeListState {
   recipes: RecipeSummary[];
+  page: number;
+  size: number;
+  total: number;
+  loading: boolean;
+  loaded: boolean;
+  error: string | null;
+}
+
+
+interface PreparableListState {
+  items: PreparableRecipe[];
   page: number;
   size: number;
   total: number;
@@ -31,6 +47,16 @@ const initialState = (): RecipeListState => ({
   error: null,
 });
 
+const initialPreparableState = (): PreparableListState => ({
+  items: [],
+  page: 0,
+  size: PAGE_SIZE,
+  total: 0,
+  loading: false,
+  loaded: false,
+  error: null,
+});
+
 
 @Component({
   selector: 'app-home',
@@ -40,6 +66,8 @@ const initialState = (): RecipeListState => ({
 })
 export class Home {
   private readonly recipeService = inject(RecipeService);
+  private readonly preparableService = inject(PreparableRecipeService);
+  private readonly auth = inject(AuthService);
 
   readonly tabs: HomeTab[] = ['popular', 'newest', 'available'];
   readonly pageSizeOptions = [6, 12, 24];
@@ -47,6 +75,12 @@ export class Home {
   readonly selectedIndex = signal(0);
   readonly popular = signal<RecipeListState>(initialState());
   readonly newest = signal<RecipeListState>(initialState());
+  readonly available = signal<PreparableListState>(initialPreparableState());
+
+  /** Tab "Mogu da pripremim" vidi samo prijavljen korisnik. */
+  readonly loggedIn = computed(() => this.auth.user() !== null);
+  readonly pantry = this.preparableService.getPantry();
+  readonly maxMissing = MAX_MISSING_INGREDIENTS;
 
   constructor() {
 
@@ -56,7 +90,11 @@ export class Home {
   onTabChange(index: number): void {
     this.selectedIndex.set(index);
     const tab = this.tabs[index];
-    if (tab !== 'available' && !this.stateOf(tab)().loaded) {
+    if (tab === 'available') {
+      if (!this.available().loaded) {
+        this.loadAvailable();
+      }
+    } else if (!this.stateOf(tab)().loaded) {
       this.load(tab);
     }
   }
@@ -88,6 +126,36 @@ export class Home {
         }),
       error: (err: unknown) =>
         state.update((s) => ({ ...s, loading: false, loaded: true, error: toErrorMessage(err) })),
+    });
+  }
+
+  onAvailablePage(event: PageEvent): void {
+    this.available.update((s) => ({ ...s, page: event.pageIndex, size: event.pageSize }));
+    this.loadAvailable();
+  }
+
+  loadAvailable(): void {
+    const { page, size } = this.available();
+    this.available.update((s) => ({ ...s, loading: true, error: null }));
+
+    this.preparableService.getPreparable(page, size).subscribe({
+      next: (result) =>
+        this.available.set({
+          items: result.content,
+          page: result.page,
+          size: result.size,
+          total: result.totalElements,
+          loading: false,
+          loaded: true,
+          error: null,
+        }),
+      error: (err: unknown) =>
+        this.available.update((s) => ({
+          ...s,
+          loading: false,
+          loaded: true,
+          error: toErrorMessage(err),
+        })),
     });
   }
 

@@ -15,3 +15,9 @@ export interface RecipeSummary {
   ratingCount: number;
   createdAt: string;
 }
+
+/** Recipes that User can prepare along with missing ingredients */
+export interface PreparableRecipe {
+  recipe: RecipeSummary;
+  missingIngredients: string[];
+}
