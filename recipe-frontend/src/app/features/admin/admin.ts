@@ -39,15 +39,15 @@ export class Admin implements OnInit, AfterViewInit {
   private readonly snackBar = inject(MatSnackBar);
 
   readonly tabs: LookupTab[] = [
-    { key: 'meal-types', label: 'Meal Types', singularLabel: 'Meal Type' },
-    { key: 'dish-types', label: 'Dish Types', singularLabel: 'Dish Type' },
-    { key: 'diet-types', label: 'Diet Types', singularLabel: 'Diet Type' },
+    { key: 'meal-types', label: 'Tipovi obroka', singularLabel: 'tip obroka' },
+    { key: 'dish-types', label: 'Tipovi jela', singularLabel: 'tip jela' },
+    { key: 'diet-types', label: 'Tipovi ishrane', singularLabel: 'tip ishrane' },
     {
       key: 'ingredient-categories',
-      label: 'Ingredient Categories',
-      singularLabel: 'Ingredient Category'
+      label: 'Kategorije namirnica',
+      singularLabel: 'kategoriju namirnica'
     },
-    { key: 'allergens', label: 'Allergens', singularLabel: 'Allergen' }
+    { key: 'allergens', label: 'Alergeni', singularLabel: 'alergen' }
   ];
 
   selectedTabIndex = 0;
@@ -107,7 +107,7 @@ export class Admin implements OnInit, AfterViewInit {
       },
       error: (err: { error?: { message?: string } }) => {
         this.loading = false;
-        this.showMessage(err?.error?.message || 'Failed to load lookup items.');
+        this.showMessage(err?.error?.message || 'Greška pri učitavanju stavki šifarnika.');
       }
     });
   }
@@ -129,7 +129,7 @@ export class Admin implements OnInit, AfterViewInit {
       },
       error: (err: { error?: { message?: string } }) => {
         this.loadingRequests = false;
-        this.showMessage(err?.error?.message || 'Failed to load category proposals.');
+        this.showMessage(err?.error?.message || 'Greška pri učitavanju predloga kategorija.');
       }
     });
   }
@@ -151,12 +151,12 @@ export class Admin implements OnInit, AfterViewInit {
       }
       this.adminLookupService.create(this.currentTab.key, name).subscribe({
         next: () => {
-          this.showMessage('Item created successfully.');
+          this.showMessage('Stavka je uspešno dodata.');
           this.loadCurrentTabData();
           this.loadExistingCategories();
         },
         error: (err: { error?: { message?: string } }) => {
-          this.showMessage(err?.error?.message || 'Failed to create item.');
+          this.showMessage(err?.error?.message || 'Greška pri dodavanju stavke.');
         }
       });
     });
@@ -180,12 +180,12 @@ export class Admin implements OnInit, AfterViewInit {
       }
       this.adminLookupService.update(this.currentTab.key, item.id, name).subscribe({
         next: () => {
-          this.showMessage('Item updated successfully.');
+          this.showMessage('Stavka je uspešno izmenjena.');
           this.loadCurrentTabData();
           this.loadExistingCategories();
         },
         error: (err: { error?: { message?: string } }) => {
-          this.showMessage(err?.error?.message || 'Failed to update item.');
+          this.showMessage(err?.error?.message || 'Greška pri izmeni stavke.');
         }
       });
     });
@@ -208,12 +208,12 @@ export class Admin implements OnInit, AfterViewInit {
       }
       this.adminLookupService.delete(this.currentTab.key, item.id).subscribe({
         next: () => {
-          this.showMessage('Item deleted successfully.');
+          this.showMessage('Stavka je uspešno obrisana.');
           this.loadCurrentTabData();
           this.loadExistingCategories();
         },
         error: (err: { error?: { message?: string } }) => {
-          this.showMessage(err?.error?.message || 'Failed to delete item.');
+          this.showMessage(err?.error?.message || 'Greška pri brisanju stavke.');
         }
       });
     });
@@ -283,6 +283,6 @@ export class Admin implements OnInit, AfterViewInit {
   }
 
   private showMessage(message: string): void {
-    this.snackBar.open(message, 'Close', { duration: 3500 });
+    this.snackBar.open(message, 'Zatvori', { duration: 3500 });
   }
 }
