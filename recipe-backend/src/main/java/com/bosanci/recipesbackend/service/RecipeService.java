@@ -1,5 +1,6 @@
 package com.bosanci.recipesbackend.service;
 
+import com.bosanci.recipesbackend.config.AppProperties;
 import com.bosanci.recipesbackend.dto.PageResponse;
 import com.bosanci.recipesbackend.dto.RecipeSummaryDto;
 import com.bosanci.recipesbackend.exception.BadRequestException;
@@ -34,6 +35,7 @@ public class RecipeService {
 
     private final RecipeRepository recipeRepository;
     private final RatingRepository ratingRepository;
+    private final AppProperties properties;
 
     public PageResponse<RecipeSummaryDto> getNewest(int page, int size) {
         PageRequest request = pageRequest(page, size,
@@ -89,10 +91,22 @@ public class RecipeService {
                 allergens,
                 recipe.getServings(),
                 recipe.getPreparationTimeMinutes(),
-                recipe.getMainImageUrl(),
+                publicUrl(recipe.getMainImageUrl()),
                 average,
                 count,
                 recipe.getCreatedAt()
         );
+    }
+
+    /** Converts a relative image path (i.e /uploads/recipes/pica.jpg) to a full URL. */
+    private String publicUrl(String path) {
+        if (path == null || path.isBlank()) {
+            return null;
+        }
+        if (path.startsWith("http://") || path.startsWith("https://")) {
+            return path;
+        }
+        String base = properties.publicBaseUrl();
+        return (base.endsWith("/") ? base.substring(0, base.length() - 1) : base) + path;
     }
 }
