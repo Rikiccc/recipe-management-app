@@ -34,13 +34,18 @@ public class RecipeDataInitializer {
     private final DietTypeRepository dietTypeRepository;
     private final AllergenRepository allergenRepository;
     private final PasswordEncoder passwordEncoder;
+    private final RecipeImageSeeder recipeImageSeeder;
 
     @EventListener(ApplicationReadyEvent.class)
     @Transactional
     public void seed() {
-        if (recipeRepository.count() > 0) {
-            return;
+        if (recipeRepository.count() == 0) {
+            createTestRecipes();
         }
+        recipeImageSeeder.assignMissingImages();
+    }
+
+    private void createTestRecipes() {
 
         User admin = userRepository.findAll().stream()
                 .filter(u -> u.getRole() == Role.ADMIN)
