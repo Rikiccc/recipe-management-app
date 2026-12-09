@@ -2,11 +2,15 @@ package com.bosanci.recipesbackend.service;
 
 import com.bosanci.recipesbackend.config.AppProperties;
 import com.bosanci.recipesbackend.dto.PageResponse;
+import com.bosanci.recipesbackend.dto.PreparationStepDto;
+import com.bosanci.recipesbackend.dto.RecipeDetailDto;
+import com.bosanci.recipesbackend.dto.RecipeIngredientDto;
 import com.bosanci.recipesbackend.dto.RecipeSummaryDto;
 import com.bosanci.recipesbackend.exception.BadRequestException;
 import com.bosanci.recipesbackend.exception.ResourceNotFoundException;
 import com.bosanci.recipesbackend.model.Allergen;
 import com.bosanci.recipesbackend.model.Recipe;
+import com.bosanci.recipesbackend.model.RecipeIngredient;
 import com.bosanci.recipesbackend.model.User;
 import com.bosanci.recipesbackend.repository.RatingRepository;
 import com.bosanci.recipesbackend.repository.RatingRepository.RatingSummary;
@@ -50,6 +54,14 @@ public class RecipeService {
     public PageResponse<RecipeSummaryDto> getPopular(int page, int size) {
         LocalDateTime since = LocalDateTime.now().minusDays(POPULARITY_PERIOD_DAYS);
         return toPageResponse(recipeRepository.findPopularSince(since, pageRequest(page, size, Sort.unsorted())));
+    }
+
+    /** Full recipe with ingredients and steps. A recipe that does not exist (or was deleted) gives 404. */
+    public RecipeDetailDto getById(Long id) {
+        Recipe recipe = recipeRepository.findDetailedById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Recept", id));
+        RatingSummary rating = ratingRepository.summarize(List.of(id)).stream().findFirst().orElse(null);
+        return toDetail(recipe, rating);
     }
 
     /** Recipes published by one user, newest first. Unknown or disabled users give 404. */
@@ -109,6 +121,48 @@ public class RecipeService {
                 average,
                 count,
                 recipe.getCreatedAt()
+        );
+    }
+
+    private RecipeDetailDto toDetail(Recipe recipe, RatingSummary rating) {
+        RecipeSummaryDto summary = toSummary(recipe, rating);
+        List<RecipeIngredientDto> ingredients = recipe.getIngredients().stream()
+                .map(this::toIngredientDto)
+                .toList();
+        List<PreparationStepDto> steps = recipe.getSteps().stream()
+                .map(step -> new PreparationStepDto(step.getStepNumber(), step.getTitle(), step.getDescription(),
+                        step.getPreparationMethod(), step.getDurationMinutes()))
+                .toList();
+
+        return new RecipeDetailDto(
+                summary.id(),
+                summary.name(),
+                recipe.getDescription(),
+                summary.authorId(),
+                summary.authorUsername(),
+                summary.mealType(),
+                summary.dishType(),
+                summary.dietType(),
+                summary.allergens(),
+                summary.servings(),
+                summary.preparationTimeMinutes(),
+                summary.mainImageUrl(),
+                summary.averageRating(),
+                summary.ratingCount(),
+                summary.createdAt(),
+                ingredients,
+                steps
+        );
+    }
+
+    private RecipeIngredientDto toIngredientDto(RecipeIngredient line) {
+        return new RecipeIngredientDto(
+                line.getIngredient().getId(),
+                line.getIngredient().getName(),
+                line.getIngredient().getCategory() != null ? line.getIngredient().getCategory().getName() : null,
+                line.getQuantity(),
+                line.getUnit(),
+                line.getIngredient().isBranded()
         );
     }
 

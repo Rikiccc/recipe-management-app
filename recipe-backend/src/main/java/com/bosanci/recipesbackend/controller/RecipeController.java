@@ -1,14 +1,15 @@
 package com.bosanci.recipesbackend.controller;
 
 import com.bosanci.recipesbackend.dto.PageResponse;
+import com.bosanci.recipesbackend.dto.RecipeDetailDto;
 import com.bosanci.recipesbackend.dto.RecipeSummaryDto;
 import com.bosanci.recipesbackend.service.RecipeService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
 
 @RestController
 @RequestMapping("/api/recipes")
@@ -27,5 +28,10 @@ public class RecipeController {
     public PageResponse<RecipeSummaryDto> getPopular(@RequestParam(defaultValue = "0") int page,
                                                      @RequestParam(defaultValue = "12") int size) {
         return recipeService.getPopular(page, size);
+    }
+
+    @GetMapping("/{id}")
+    public RecipeDetailDto getById(@PathVariable Long id) {
+        return recipeService.getById(id);
     }
 }
