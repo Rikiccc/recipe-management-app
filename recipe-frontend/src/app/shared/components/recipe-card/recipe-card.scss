@@ -61,8 +61,32 @@ mat-card-content {
 }
 
 .author {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  align-self: flex-start;
   font-size: 14px;
   color: rgba(0, 0, 0, 0.6);
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  mat-icon {
+    font-size: 16px;
+    width: 16px;
+    height: 16px;
+  }
+}
+
+// Extra actions (e.g. edit / delete on the owner's profile) are projected here.
+.actions {
+  margin-top: auto;
+  padding: 0 8px 8px;
+
+  &:empty {
+    display: none;
+  }
 }
 
 .rating {

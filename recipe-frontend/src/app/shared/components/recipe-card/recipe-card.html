@@ -12,7 +12,9 @@
   <mat-card-content>
     <ng-content select="[recipeBadge]"></ng-content>
     <a class="title" [routerLink]="['/recipes', recipe().id]">{{ recipe().name }}</a>
-    <span class="author">{{ recipe().authorUsername }}</span>
+    <a class="author" [routerLink]="['/profile', recipe().authorId]">
+      <mat-icon>person</mat-icon>{{ recipe().authorUsername }}
+    </a>
 
     <div class="rating" [attr.aria-label]="'Ocena ' + (recipe().averageRating ?? 0) + ' od 5'">
       @for (star of stars(); track $index) {
@@ -45,4 +47,6 @@
       </div>
     }
   </mat-card-content>
+
+  <div class="actions"><ng-content select="[recipeActions]"></ng-content></div>
 </mat-card>
