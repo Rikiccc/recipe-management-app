@@ -23,5 +23,8 @@ public interface RecipeRepository extends JpaRepository<Recipe, Long> {
             countQuery = "select count(r) from Recipe r")
     Page<Recipe> findPopularSince(@Param("since") LocalDateTime since, Pageable pageable);
 
+    @EntityGraph(attributePaths = {"author", "mealType", "dishType", "dietType"})
+    Page<Recipe> findByAuthorId(Long authorId, Pageable pageable);
+
     long countByAuthorId(Long authorId);
 }

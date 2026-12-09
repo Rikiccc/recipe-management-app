@@ -4,11 +4,14 @@ import com.bosanci.recipesbackend.config.AppProperties;
 import com.bosanci.recipesbackend.dto.PageResponse;
 import com.bosanci.recipesbackend.dto.RecipeSummaryDto;
 import com.bosanci.recipesbackend.exception.BadRequestException;
+import com.bosanci.recipesbackend.exception.ResourceNotFoundException;
 import com.bosanci.recipesbackend.model.Allergen;
 import com.bosanci.recipesbackend.model.Recipe;
+import com.bosanci.recipesbackend.model.User;
 import com.bosanci.recipesbackend.repository.RatingRepository;
 import com.bosanci.recipesbackend.repository.RatingRepository.RatingSummary;
 import com.bosanci.recipesbackend.repository.RecipeRepository;
+import com.bosanci.recipesbackend.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -35,6 +38,7 @@ public class RecipeService {
 
     private final RecipeRepository recipeRepository;
     private final RatingRepository ratingRepository;
+    private final UserRepository userRepository;
     private final AppProperties properties;
 
     public PageResponse<RecipeSummaryDto> getNewest(int page, int size) {
@@ -46,6 +50,16 @@ public class RecipeService {
     public PageResponse<RecipeSummaryDto> getPopular(int page, int size) {
         LocalDateTime since = LocalDateTime.now().minusDays(POPULARITY_PERIOD_DAYS);
         return toPageResponse(recipeRepository.findPopularSince(since, pageRequest(page, size, Sort.unsorted())));
+    }
+
+    /** Recipes published by one user, newest first. Unknown or disabled users give 404. */
+    public PageResponse<RecipeSummaryDto> getByAuthor(Long authorId, int page, int size) {
+        userRepository.findById(authorId)
+                .filter(User::isEnabled)
+                .orElseThrow(() -> new ResourceNotFoundException("Korisnik", authorId));
+        PageRequest request = pageRequest(page, size,
+                Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id")));
+        return toPageResponse(recipeRepository.findByAuthorId(authorId, request));
     }
 
     private PageRequest pageRequest(int page, int size, Sort sort) {
