@@ -19,7 +19,6 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-
 @Component
 @RequiredArgsConstructor
 public class RecipeDataInitializer {
@@ -35,6 +34,8 @@ public class RecipeDataInitializer {
     private final AllergenRepository allergenRepository;
     private final PasswordEncoder passwordEncoder;
     private final RecipeImageSeeder recipeImageSeeder;
+    private final RecipeDetailsSeeder recipeDetailsSeeder;
+    private final RecipeLocationSeeder recipeLocationSeeder;
 
     @EventListener(ApplicationReadyEvent.class)
     @Transactional
@@ -43,10 +44,11 @@ public class RecipeDataInitializer {
             createTestRecipes();
         }
         recipeImageSeeder.assignMissingImages();
+        recipeDetailsSeeder.assignMissingDetails();
+        recipeLocationSeeder.assignMissingLocations();
     }
 
     private void createTestRecipes() {
-
         User admin = userRepository.findAll().stream()
                 .filter(u -> u.getRole() == Role.ADMIN)
                 .findFirst()
@@ -99,7 +101,6 @@ public class RecipeDataInitializer {
         recipeRepository.saveAll(List.of(pancakes, chickenSoup, risotto, beanStew, tuna, veganBurger, pizza,
                 chocolateCake, greekSalad, sandwich));
 
-        // Ocene iz poslednjih mesec dana odredjuju popularnost.
         rate(risotto, admin, 5, now.minusDays(1));
         rate(risotto, marko, 5, now.minusHours(20));
         rate(pancakes, admin, 5, now.minusDays(2));
@@ -110,7 +111,6 @@ public class RecipeDataInitializer {
         rate(tuna, admin, 3, now.minusDays(6));
         rate(beanStew, ana, 3, now.minusDays(10));
         rate(veganBurger, marko, 2, now.minusDays(18));
-        // Old rating (more than a month ago), cake
         rate(chocolateCake, ana, 5, now.minusDays(38));
 
         log.info("Dodati test recepti i ocene za pocetnu stranicu.");
