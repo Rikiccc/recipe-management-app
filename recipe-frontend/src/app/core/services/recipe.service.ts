@@ -29,6 +29,11 @@ export class RecipeService {
     return this.http.get<RecipeDetail>(`${this.baseUrl}/${id}`);
   }
 
+  /** Deletes a recipe of the logged-in user. The backend answers 403 for recipes of other users. */
+  delete(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/${id}`);
+  }
+
   private pageParams(page: number, size: number): HttpParams {
     return new HttpParams().set('page', page).set('size', size);
   }

@@ -2,9 +2,27 @@
   display: block;
 }
 
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
 h2 {
-  margin: 0 0 16px;
+  margin: 0;
   font-size: 22px;
+}
+
+.card-actions {
+  display: flex;
+  gap: 4px;
+
+  .delete {
+    color: #b3261e;
+  }
 }
 
 .grid {
@@ -36,6 +54,7 @@ mat-paginator {
 }
 
 .notice {
+  margin-bottom: 16px;
   display: flex;
   gap: 12px;
   align-items: flex-start;

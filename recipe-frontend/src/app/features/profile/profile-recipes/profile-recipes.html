@@ -1,5 +1,20 @@
 <section class="recipes" aria-labelledby="profile-recipes-title">
-  <h2 id="profile-recipes-title">Recepti</h2>
+  <header class="bar">
+    <h2 id="profile-recipes-title">Recepti</h2>
+    @if (isOwn()) {
+      <a mat-flat-button routerLink="/recipes/new">
+        <mat-icon>add</mat-icon>
+        Dodaj recept
+      </a>
+    }
+  </header>
+
+  @if (actionError(); as message) {
+    <div class="notice error" role="alert">
+      <mat-icon>error_outline</mat-icon>
+      <p>{{ message }}</p>
+    </div>
+  }
 
   @if (loading() && !recipes().length) {
     <div class="center" role="status">
@@ -17,11 +32,40 @@
       </div>
     </div>
   } @else if (loaded() && !recipes().length) {
-    <p class="empty">Korisnik još nema objavljenih recepata.</p>
+    <p class="empty">
+      @if (isOwn()) {
+        Još nemate objavljenih recepata. Dodajte prvi!
+      } @else {
+        Korisnik još nema objavljenih recepata.
+      }
+    </p>
   } @else {
     <div class="grid" [class.dimmed]="loading()">
       @for (recipe of recipes(); track recipe.id) {
-        <app-recipe-card [recipe]="recipe"></app-recipe-card>
+        <app-recipe-card [recipe]="recipe">
+          @if (isOwn()) {
+            <div recipeActions class="card-actions">
+              <a
+                mat-button
+                [routerLink]="['/recipes', recipe.id, 'edit']"
+                [attr.aria-label]="'Izmeni recept ' + recipe.name"
+              >
+                <mat-icon>edit</mat-icon>
+                Izmeni
+              </a>
+              <button
+                mat-button
+                type="button"
+                class="delete"
+                [attr.aria-label]="'Obriši recept ' + recipe.name"
+                (click)="confirmDelete(recipe)"
+              >
+                <mat-icon>delete</mat-icon>
+                Obriši
+              </button>
+            </div>
+          }
+        </app-recipe-card>
       }
     </div>
     <mat-paginator
