@@ -4,15 +4,11 @@ import jakarta.persistence.*;
 import lombok.*;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
-/**
- * Recipe, central entity of the app
- * NOTE: This is minimal version needed for home page (S2-7)
- * It will be updated for functionality (3)
- * CRUD of recipes, ingredients, preparation steps, added photos, videos etc
- */
 @Entity
 @Table(name = "recipes")
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
@@ -44,11 +40,6 @@ public class Recipe {
     @JoinColumn(name = "diet_type_id")
     private DietType dietType;
 
-    /**
-     * Allerges of recipe, when ingredients are added
-     * they are calculted based on allerges of selected ingredients
-     */
-
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(
             name = "recipe_allergens",
@@ -61,13 +52,36 @@ public class Recipe {
     @Column(nullable = false)
     private Integer servings;
 
-
     @Column(name = "preparation_time_minutes", nullable = false)
     private Integer preparationTimeMinutes;
 
+    @OneToMany(mappedBy = "recipe", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("position ASC")
+    @Builder.Default
+    private List<RecipeIngredient> ingredients = new ArrayList<>();
+
+    @OneToMany(mappedBy = "recipe", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("stepNumber ASC")
+    @Builder.Default
+    private List<PreparationStep> steps = new ArrayList<>();
 
     @Column(name = "main_image_url")
     private String mainImageUrl;
+
+    @Column(name = "origin_country", length = 100)
+    private String originCountry;
+
+    @Column(name = "origin_region", length = 100)
+    private String originRegion;
+
+    @Column(name = "origin_city", length = 100)
+    private String originCity;
+
+    @Column(name = "origin_latitude")
+    private Double originLatitude;
+
+    @Column(name = "origin_longitude")
+    private Double originLongitude;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
