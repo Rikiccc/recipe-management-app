@@ -1,0 +1,31 @@
+<section aria-labelledby="steps-title">
+  <h2 id="steps-title">Priprema</h2>
+
+  @if (ordered().length) {
+    <ol class="steps">
+      @for (step of ordered(); track step.stepNumber) {
+        <li>
+          <span class="number" aria-hidden="true">{{ step.stepNumber }}</span>
+          <div class="content">
+            <h3>{{ step.title || 'Korak ' + step.stepNumber }}</h3>
+            <p>{{ step.description }}</p>
+            @if (step.preparationMethod || step.duration) {
+              <p class="info">
+                @if (step.preparationMethod) {
+                  <span
+                    ><mat-icon>local_fire_department</mat-icon>{{ step.preparationMethod }}</span
+                  >
+                }
+                @if (step.duration) {
+                  <span><mat-icon>timer</mat-icon>{{ step.duration }}</span>
+                }
+              </p>
+            }
+          </div>
+        </li>
+      }
+    </ol>
+  } @else {
+    <p class="muted">Za ovaj recept nisu navedeni koraci pripreme.</p>
+  }
+</section>

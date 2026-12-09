@@ -1,0 +1,22 @@
+<section aria-labelledby="ingredients-title">
+  <h2 id="ingredients-title">Sastojci</h2>
+
+  @if (ingredients().length) {
+    <ul class="list">
+      @for (item of ingredients(); track item.ingredientId) {
+        <li>
+          <span class="amount">
+            @if (item.quantity !== null) {
+              {{ item.quantity | number: '1.0-2' }} {{ item.unit }}
+            } @else {
+              po ukusu
+            }
+          </span>
+          <span class="name" [class.branded]="item.branded">{{ item.name }}</span>
+        </li>
+      }
+    </ul>
+  } @else {
+    <p class="muted">Za ovaj recept nisu navedeni sastojci.</p>
+  }
+</section>
