@@ -2,22 +2,15 @@ package com.bosanci.recipesbackend.service;
 
 import com.bosanci.recipesbackend.config.AppProperties;
 import com.bosanci.recipesbackend.dto.PageResponse;
-import com.bosanci.recipesbackend.dto.PreparationStepDto;
-import com.bosanci.recipesbackend.dto.RecipeDetailDto;
-import com.bosanci.recipesbackend.dto.RecipeIngredientDto;
 import com.bosanci.recipesbackend.dto.RecipeMapItemDto;
 import com.bosanci.recipesbackend.dto.RecipeSummaryDto;
 import com.bosanci.recipesbackend.exception.BadRequestException;
-import com.bosanci.recipesbackend.exception.ForbiddenException;
-import com.bosanci.recipesbackend.exception.ResourceNotFoundException;
 import com.bosanci.recipesbackend.model.Allergen;
 import com.bosanci.recipesbackend.model.Recipe;
-import com.bosanci.recipesbackend.model.RecipeIngredient;
 import com.bosanci.recipesbackend.model.User;
 import com.bosanci.recipesbackend.repository.RatingRepository;
 import com.bosanci.recipesbackend.repository.RatingRepository.RatingSummary;
 import com.bosanci.recipesbackend.repository.RecipeRepository;
-import com.bosanci.recipesbackend.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -44,7 +37,6 @@ public class RecipeService {
 
     private final RecipeRepository recipeRepository;
     private final RatingRepository ratingRepository;
-    private final UserRepository userRepository;
     private final AppProperties properties;
 
     public PageResponse<RecipeSummaryDto> getNewest(int page, int size) {
@@ -58,25 +50,6 @@ public class RecipeService {
         return toPageResponse(recipeRepository.findPopularSince(since, pageRequest(page, size, Sort.unsorted())));
     }
 
-    /** Full recipe with ingredients and steps. A recipe that does not exist (or was deleted) gives 404. */
-    public RecipeDetailDto getById(Long id) {
-        Recipe recipe = recipeRepository.findDetailedById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Recept", id));
-        RatingSummary rating = ratingRepository.summarize(List.of(id)).stream().findFirst().orElse(null);
-        return toDetail(recipe, rating);
-    }
-
-    /** Recipes published by one user, newest first. Unknown or disabled users give 404. */
-    public PageResponse<RecipeSummaryDto> getByAuthor(Long authorId, int page, int size) {
-        userRepository.findById(authorId)
-                .filter(User::isEnabled)
-                .orElseThrow(() -> new ResourceNotFoundException("Korisnik", authorId));
-        PageRequest request = pageRequest(page, size,
-                Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id")));
-        return toPageResponse(recipeRepository.findByAuthorId(authorId, request));
-    }
-
-    /** Returns recipes with coordinates for map visualization in ORIGIN or AUTHOR mode. */
     public List<RecipeMapItemDto> getRecipesForMap(String mode) {
         String normalizedMode = (mode == null || mode.isBlank()) ? "ORIGIN" : mode.trim().toUpperCase();
         if (!"ORIGIN".equals(normalizedMode) && !"AUTHOR".equals(normalizedMode)) {
@@ -147,18 +120,6 @@ public class RecipeService {
         return result;
     }
 
-    /** Deletes a recipe. Only its author may do it; after that the recipe cannot be opened any more. */
-    @Transactional
-    public void delete(Long recipeId, Long userId) {
-        Recipe recipe = recipeRepository.findById(recipeId)
-                .orElseThrow(() -> new ResourceNotFoundException("Recept", recipeId));
-        if (!recipe.getAuthor().getId().equals(userId)) {
-            throw new ForbiddenException("Možete obrisati samo svoje recepte.");
-        }
-        ratingRepository.deleteByRecipeId(recipeId);
-        recipeRepository.delete(recipe);
-    }
-
     private String buildOriginLabel(Recipe recipe) {
         List<String> parts = new ArrayList<>();
         if (recipe.getOriginCity() != null && !recipe.getOriginCity().isBlank()) {
@@ -223,49 +184,6 @@ public class RecipeService {
         );
     }
 
-    private RecipeDetailDto toDetail(Recipe recipe, RatingSummary rating) {
-        RecipeSummaryDto summary = toSummary(recipe, rating);
-        List<RecipeIngredientDto> ingredients = recipe.getIngredients().stream()
-                .map(this::toIngredientDto)
-                .toList();
-        List<PreparationStepDto> steps = recipe.getSteps().stream()
-                .map(step -> new PreparationStepDto(step.getStepNumber(), step.getTitle(), step.getDescription(),
-                        step.getPreparationMethod(), step.getDurationMinutes()))
-                .toList();
-
-        return new RecipeDetailDto(
-                summary.id(),
-                summary.name(),
-                recipe.getDescription(),
-                summary.authorId(),
-                summary.authorUsername(),
-                summary.mealType(),
-                summary.dishType(),
-                summary.dietType(),
-                summary.allergens(),
-                summary.servings(),
-                summary.preparationTimeMinutes(),
-                summary.mainImageUrl(),
-                summary.averageRating(),
-                summary.ratingCount(),
-                summary.createdAt(),
-                ingredients,
-                steps
-        );
-    }
-
-    private RecipeIngredientDto toIngredientDto(RecipeIngredient line) {
-        return new RecipeIngredientDto(
-                line.getIngredient().getId(),
-                line.getIngredient().getName(),
-                line.getIngredient().getCategory() != null ? line.getIngredient().getCategory().getName() : null,
-                line.getQuantity(),
-                line.getUnit(),
-                line.getIngredient().isBranded()
-        );
-    }
-
-    /** Converts a relative image path (i.e /uploads/recipes/pica.jpg) to a full URL. */
     private String publicUrl(String path) {
         if (path == null || path.isBlank()) {
             return null;

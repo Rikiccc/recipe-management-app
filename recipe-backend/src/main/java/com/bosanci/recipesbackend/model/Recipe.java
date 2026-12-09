@@ -4,9 +4,7 @@ import jakarta.persistence.*;
 import lombok.*;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Set;
 
 @Entity
@@ -54,16 +52,6 @@ public class Recipe {
 
     @Column(name = "preparation_time_minutes", nullable = false)
     private Integer preparationTimeMinutes;
-
-    @OneToMany(mappedBy = "recipe", cascade = CascadeType.ALL, orphanRemoval = true)
-    @OrderBy("position ASC")
-    @Builder.Default
-    private List<RecipeIngredient> ingredients = new ArrayList<>();
-
-    @OneToMany(mappedBy = "recipe", cascade = CascadeType.ALL, orphanRemoval = true)
-    @OrderBy("stepNumber ASC")
-    @Builder.Default
-    private List<PreparationStep> steps = new ArrayList<>();
 
     @Column(name = "main_image_url")
     private String mainImageUrl;
