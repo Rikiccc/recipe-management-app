@@ -1,0 +1,36 @@
+<section class="recipes" aria-labelledby="profile-recipes-title">
+  <h2 id="profile-recipes-title">Recepti</h2>
+
+  @if (loading() && !recipes().length) {
+    <div class="center" role="status">
+      <mat-spinner diameter="40"></mat-spinner>
+    </div>
+  } @else if (error(); as message) {
+    <div class="notice error" role="alert">
+      <mat-icon>cloud_off</mat-icon>
+      <div>
+        <p>{{ message }}</p>
+        <button mat-stroked-button type="button" (click)="reload()">
+          <mat-icon>refresh</mat-icon>
+          Pokušaj ponovo
+        </button>
+      </div>
+    </div>
+  } @else if (loaded() && !recipes().length) {
+    <p class="empty">Korisnik još nema objavljenih recepata.</p>
+  } @else {
+    <div class="grid" [class.dimmed]="loading()">
+      @for (recipe of recipes(); track recipe.id) {
+        <app-recipe-card [recipe]="recipe"></app-recipe-card>
+      }
+    </div>
+    <mat-paginator
+      [length]="total()"
+      [pageIndex]="page()"
+      [pageSize]="size()"
+      [pageSizeOptions]="pageSizeOptions"
+      (page)="onPage($event)"
+      aria-label="Izbor stranice recepata"
+    ></mat-paginator>
+  }
+</section>

@@ -4,12 +4,26 @@
 }
 
 .page {
-  max-width: 720px;
+  max-width: 1040px;
   margin: 0 auto;
 }
 
+// The profile card and the password form stay narrow, only the recipe grid uses the full width.
+.profile-card,
+app-change-password {
+  display: block;
+  max-width: 720px;
+  margin-right: auto;
+  margin-left: auto;
+}
+
 .profile-card {
+  margin-bottom: 32px;
   padding: 24px;
+}
+
+app-profile-recipes {
+  margin-bottom: 32px;
 }
 
 .head {

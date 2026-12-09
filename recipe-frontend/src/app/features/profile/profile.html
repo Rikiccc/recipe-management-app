@@ -97,6 +97,8 @@
       </mat-card-content>
     </mat-card>
 
+    <app-profile-recipes [userId]="p.id" />
+
     @if (isOwn()) {
       <app-change-password />
     }
