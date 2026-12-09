@@ -2,13 +2,22 @@ package com.bosanci.recipesbackend.service;
 
 import com.bosanci.recipesbackend.config.AppProperties;
 import com.bosanci.recipesbackend.dto.PageResponse;
+import com.bosanci.recipesbackend.dto.PreparationStepDto;
+import com.bosanci.recipesbackend.dto.RecipeDetailDto;
+import com.bosanci.recipesbackend.dto.RecipeIngredientDto;
+import com.bosanci.recipesbackend.dto.RecipeMapItemDto;
 import com.bosanci.recipesbackend.dto.RecipeSummaryDto;
 import com.bosanci.recipesbackend.exception.BadRequestException;
+import com.bosanci.recipesbackend.exception.ForbiddenException;
+import com.bosanci.recipesbackend.exception.ResourceNotFoundException;
 import com.bosanci.recipesbackend.model.Allergen;
 import com.bosanci.recipesbackend.model.Recipe;
+import com.bosanci.recipesbackend.model.RecipeIngredient;
+import com.bosanci.recipesbackend.model.User;
 import com.bosanci.recipesbackend.repository.RatingRepository;
 import com.bosanci.recipesbackend.repository.RatingRepository.RatingSummary;
 import com.bosanci.recipesbackend.repository.RecipeRepository;
+import com.bosanci.recipesbackend.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -17,24 +26,25 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-
 
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class RecipeService {
 
-
     private static final int POPULARITY_PERIOD_DAYS = 30;
     private static final int MAX_PAGE_SIZE = 50;
 
     private final RecipeRepository recipeRepository;
     private final RatingRepository ratingRepository;
+    private final UserRepository userRepository;
     private final AppProperties properties;
 
     public PageResponse<RecipeSummaryDto> getNewest(int page, int size) {
@@ -46,6 +56,121 @@ public class RecipeService {
     public PageResponse<RecipeSummaryDto> getPopular(int page, int size) {
         LocalDateTime since = LocalDateTime.now().minusDays(POPULARITY_PERIOD_DAYS);
         return toPageResponse(recipeRepository.findPopularSince(since, pageRequest(page, size, Sort.unsorted())));
+    }
+
+    /** Full recipe with ingredients and steps. A recipe that does not exist (or was deleted) gives 404. */
+    public RecipeDetailDto getById(Long id) {
+        Recipe recipe = recipeRepository.findDetailedById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Recept", id));
+        RatingSummary rating = ratingRepository.summarize(List.of(id)).stream().findFirst().orElse(null);
+        return toDetail(recipe, rating);
+    }
+
+    /** Recipes published by one user, newest first. Unknown or disabled users give 404. */
+    public PageResponse<RecipeSummaryDto> getByAuthor(Long authorId, int page, int size) {
+        userRepository.findById(authorId)
+                .filter(User::isEnabled)
+                .orElseThrow(() -> new ResourceNotFoundException("Korisnik", authorId));
+        PageRequest request = pageRequest(page, size,
+                Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id")));
+        return toPageResponse(recipeRepository.findByAuthorId(authorId, request));
+    }
+
+    /** Returns recipes with coordinates for map visualization in ORIGIN or AUTHOR mode. */
+    public List<RecipeMapItemDto> getRecipesForMap(String mode) {
+        String normalizedMode = (mode == null || mode.isBlank()) ? "ORIGIN" : mode.trim().toUpperCase();
+        if (!"ORIGIN".equals(normalizedMode) && !"AUTHOR".equals(normalizedMode)) {
+            throw new BadRequestException("Nepoznat režim prikaza mape. Dozvoljene vrednosti su ORIGIN i AUTHOR.");
+        }
+
+        List<Recipe> recipes = recipeRepository.findAllForMap();
+        if (recipes.isEmpty()) {
+            return List.of();
+        }
+
+        List<Long> ids = new ArrayList<>();
+        for (Recipe recipe : recipes) {
+            ids.add(recipe.getId());
+        }
+
+        Map<Long, RatingSummary> ratingsByRecipeId = new HashMap<>();
+        for (RatingSummary summary : ratingRepository.summarize(ids)) {
+            ratingsByRecipeId.put(summary.getRecipeId(), summary);
+        }
+
+        List<RecipeMapItemDto> result = new ArrayList<>();
+        for (Recipe recipe : recipes) {
+            User author = recipe.getAuthor();
+            Double latitude;
+            Double longitude;
+            String locationLabel;
+
+            if ("AUTHOR".equals(normalizedMode)) {
+                if (author == null || author.getRegionLatitude() == null || author.getRegionLongitude() == null) {
+                    continue;
+                }
+                latitude = author.getRegionLatitude();
+                longitude = author.getRegionLongitude();
+                locationLabel = author.getRegion();
+            } else {
+                if (recipe.getOriginLatitude() == null || recipe.getOriginLongitude() == null) {
+                    continue;
+                }
+                latitude = recipe.getOriginLatitude();
+                longitude = recipe.getOriginLongitude();
+                locationLabel = buildOriginLabel(recipe);
+            }
+
+            RatingSummary rating = ratingsByRecipeId.get(recipe.getId());
+            Double averageRating = rating == null ? null : Math.round(rating.getAverageScore() * 10.0) / 10.0;
+            long ratingCount = rating == null ? 0 : rating.getRatingCount();
+
+            result.add(new RecipeMapItemDto(
+                    recipe.getId(),
+                    recipe.getName(),
+                    author != null ? author.getId() : null,
+                    author != null ? author.getUsername() : null,
+                    recipe.getDishType() != null ? recipe.getDishType().getName() : null,
+                    recipe.getOriginCountry(),
+                    recipe.getOriginRegion(),
+                    recipe.getOriginCity(),
+                    author != null ? author.getRegion() : null,
+                    locationLabel,
+                    latitude,
+                    longitude,
+                    publicUrl(recipe.getMainImageUrl()),
+                    averageRating,
+                    ratingCount
+            ));
+        }
+
+        return result;
+    }
+
+    /** Deletes a recipe. Only its author may do it; after that the recipe cannot be opened any more. */
+    @Transactional
+    public void delete(Long recipeId, Long userId) {
+        Recipe recipe = recipeRepository.findById(recipeId)
+                .orElseThrow(() -> new ResourceNotFoundException("Recept", recipeId));
+        if (!recipe.getAuthor().getId().equals(userId)) {
+            throw new ForbiddenException("Možete obrisati samo svoje recepte.");
+        }
+        ratingRepository.deleteByRecipeId(recipeId);
+        recipeRepository.delete(recipe);
+    }
+
+    private String buildOriginLabel(Recipe recipe) {
+        List<String> parts = new ArrayList<>();
+        if (recipe.getOriginCity() != null && !recipe.getOriginCity().isBlank()) {
+            parts.add(recipe.getOriginCity().trim());
+        }
+        if (recipe.getOriginRegion() != null && !recipe.getOriginRegion().isBlank()) {
+            parts.add(recipe.getOriginRegion().trim());
+        }
+        if (recipe.getOriginCountry() != null && !recipe.getOriginCountry().isBlank()) {
+            parts.add(recipe.getOriginCountry().trim());
+        }
+        return parts.isEmpty() ? null : String.join(", ", parts);
     }
 
     private PageRequest pageRequest(int page, int size, Sort sort) {
@@ -95,6 +220,48 @@ public class RecipeService {
                 average,
                 count,
                 recipe.getCreatedAt()
+        );
+    }
+
+    private RecipeDetailDto toDetail(Recipe recipe, RatingSummary rating) {
+        RecipeSummaryDto summary = toSummary(recipe, rating);
+        List<RecipeIngredientDto> ingredients = recipe.getIngredients().stream()
+                .map(this::toIngredientDto)
+                .toList();
+        List<PreparationStepDto> steps = recipe.getSteps().stream()
+                .map(step -> new PreparationStepDto(step.getStepNumber(), step.getTitle(), step.getDescription(),
+                        step.getPreparationMethod(), step.getDurationMinutes()))
+                .toList();
+
+        return new RecipeDetailDto(
+                summary.id(),
+                summary.name(),
+                recipe.getDescription(),
+                summary.authorId(),
+                summary.authorUsername(),
+                summary.mealType(),
+                summary.dishType(),
+                summary.dietType(),
+                summary.allergens(),
+                summary.servings(),
+                summary.preparationTimeMinutes(),
+                summary.mainImageUrl(),
+                summary.averageRating(),
+                summary.ratingCount(),
+                summary.createdAt(),
+                ingredients,
+                steps
+        );
+    }
+
+    private RecipeIngredientDto toIngredientDto(RecipeIngredient line) {
+        return new RecipeIngredientDto(
+                line.getIngredient().getId(),
+                line.getIngredient().getName(),
+                line.getIngredient().getCategory() != null ? line.getIngredient().getCategory().getName() : null,
+                line.getQuantity(),
+                line.getUnit(),
+                line.getIngredient().isBranded()
         );
     }
 
