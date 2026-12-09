@@ -7,6 +7,7 @@ import com.bosanci.recipesbackend.dto.RecipeDetailDto;
 import com.bosanci.recipesbackend.dto.RecipeIngredientDto;
 import com.bosanci.recipesbackend.dto.RecipeSummaryDto;
 import com.bosanci.recipesbackend.exception.BadRequestException;
+import com.bosanci.recipesbackend.exception.ForbiddenException;
 import com.bosanci.recipesbackend.exception.ResourceNotFoundException;
 import com.bosanci.recipesbackend.model.Allergen;
 import com.bosanci.recipesbackend.model.Recipe;
@@ -72,6 +73,18 @@ public class RecipeService {
         PageRequest request = pageRequest(page, size,
                 Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id")));
         return toPageResponse(recipeRepository.findByAuthorId(authorId, request));
+    }
+
+    /** Deletes a recipe. Only its author may do it; after that the recipe cannot be opened any more. */
+    @Transactional
+    public void delete(Long recipeId, Long userId) {
+        Recipe recipe = recipeRepository.findById(recipeId)
+                .orElseThrow(() -> new ResourceNotFoundException("Recept", recipeId));
+        if (!recipe.getAuthor().getId().equals(userId)) {
+            throw new ForbiddenException("Možete obrisati samo svoje recepte.");
+        }
+        ratingRepository.deleteByRecipeId(recipeId);
+        recipeRepository.delete(recipe);
     }
 
     private PageRequest pageRequest(int page, int size, Sort sort) {
