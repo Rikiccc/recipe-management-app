@@ -115,12 +115,12 @@ export class Map implements AfterViewInit, OnDestroy {
     });
 
     const bounds: Leaflet.LatLngExpression[] = [];
-    const coordUsage = new Map<string, number>();
+    const coordUsage: Record<string, number> = {};
 
     for (const recipe of this.recipes) {
       const key = `${recipe.latitude.toFixed(4)}:${recipe.longitude.toFixed(4)}`;
-      const count = coordUsage.get(key) ?? 0;
-      coordUsage.set(key, count + 1);
+      const count = coordUsage[key] ?? 0;
+      coordUsage[key] = count + 1;
 
       const angle = count * 1.1;
       const radius = count === 0 ? 0 : 0.06 * Math.ceil(count / 4);
