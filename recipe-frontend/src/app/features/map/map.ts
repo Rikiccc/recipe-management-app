@@ -3,13 +3,21 @@ import {
   Component,
   ElementRef,
   OnDestroy,
+  OnInit,
   PLATFORM_ID,
   ViewChild,
   inject,
 } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
+import { FormControl } from '@angular/forms';
+import { Subscription } from 'rxjs';
 import type * as Leaflet from 'leaflet';
-import { MapDisplayMode, RecipeMapItem } from './models/recipe-map.model';
+import {
+  MapCoordinates,
+  MapDisplayMode,
+  MapLocationSuggestion,
+  RecipeMapItem,
+} from './models/recipe-map.model';
 import { RecipeMapService } from './services/recipe-map.service';
 
 @Component({
@@ -18,7 +26,7 @@ import { RecipeMapService } from './services/recipe-map.service';
   templateUrl: './map.html',
   styleUrl: './map.scss',
 })
-export class Map implements AfterViewInit, OnDestroy {
+export class Map implements OnInit, AfterViewInit, OnDestroy {
   private readonly platformId = inject(PLATFORM_ID);
   private readonly recipeMapService = inject(RecipeMapService);
 
@@ -26,12 +34,24 @@ export class Map implements AfterViewInit, OnDestroy {
 
   mode: MapDisplayMode = 'ORIGIN';
   recipes: RecipeMapItem[] = [];
+  locationSuggestions: MapLocationSuggestion[] = [];
+  filteredSuggestions: MapLocationSuggestion[] = [];
+  locationSearchControl = new FormControl('', { nonNullable: true });
+
   loading = false;
+  searchingLocation = false;
   errorMessage = '';
 
   private leafletLib: typeof Leaflet | null = null;
   private mapInstance: Leaflet.Map | null = null;
   private markersLayer: Leaflet.LayerGroup | null = null;
+  private searchSub?: Subscription;
+
+  ngOnInit(): void {
+    this.searchSub = this.locationSearchControl.valueChanges.subscribe((value: string) => {
+      this.filterSuggestions(value);
+    });
+  }
 
   ngAfterViewInit(): void {
     if (!isPlatformBrowser(this.platformId)) {
@@ -41,6 +61,7 @@ export class Map implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.searchSub?.unsubscribe();
     if (this.mapInstance) {
       this.mapInstance.remove();
       this.mapInstance = null;
@@ -52,7 +73,46 @@ export class Map implements AfterViewInit, OnDestroy {
       return;
     }
     this.mode = newMode;
+    this.locationSearchControl.setValue('');
     this.loadRecipes();
+  }
+
+  onSelectSuggestion(suggestion: MapLocationSuggestion): void {
+    this.focusCoordinates(suggestion.latitude, suggestion.longitude, suggestion.zoom);
+  }
+
+  onSearchLocationSubmit(): void {
+    const query = this.locationSearchControl.value.trim();
+    if (!query) {
+      return;
+    }
+
+    const exactMatch = this.locationSuggestions.find(
+      (item) => item.label.toLowerCase() === query.toLowerCase()
+    );
+    if (exactMatch) {
+      this.focusCoordinates(exactMatch.latitude, exactMatch.longitude, exactMatch.zoom);
+      return;
+    }
+
+    this.searchingLocation = true;
+    this.errorMessage = '';
+    this.recipeMapService.geocodeLocation(query).subscribe({
+      next: (coords: MapCoordinates) => {
+        this.searchingLocation = false;
+        this.focusCoordinates(coords.latitude, coords.longitude, 6);
+      },
+      error: (err: { error?: { message?: string } }) => {
+        this.searchingLocation = false;
+        this.errorMessage = err?.error?.message || 'Tražena lokacija nije pronađena na mapi.';
+      },
+    });
+  }
+
+  clearLocationSearch(): void {
+    this.locationSearchControl.setValue('');
+    this.errorMessage = '';
+    this.fitAllMarkers();
   }
 
   private async initMap(): Promise<void> {
@@ -86,6 +146,7 @@ export class Map implements AfterViewInit, OnDestroy {
       next: (items: RecipeMapItem[]) => {
         this.recipes = items;
         this.loading = false;
+        this.buildLocationSuggestions();
         this.renderMarkers();
       },
       error: (err: { error?: { message?: string } }) => {
@@ -93,6 +154,81 @@ export class Map implements AfterViewInit, OnDestroy {
         this.errorMessage = err?.error?.message || 'Greška pri učitavanju recepata na mapi.';
       },
     });
+  }
+
+  private buildLocationSuggestions(): void {
+    const groups: Record<
+      string,
+      { label: string; type: 'Država' | 'Region'; lats: number[]; lons: number[]; zoom: number }
+    > = {};
+
+    const addPoint = (
+      rawLabel: string | null,
+      type: 'Država' | 'Region',
+      lat: number,
+      lon: number,
+      zoom: number
+    ) => {
+      if (!rawLabel || !rawLabel.trim()) {
+        return;
+      }
+      const clean = rawLabel.trim();
+      const key = `${type}:${clean.toLowerCase()}`;
+      if (!groups[key]) {
+        groups[key] = { label: clean, type, lats: [], lons: [], zoom };
+      }
+      groups[key].lats.push(lat);
+      groups[key].lons.push(lon);
+    };
+
+    for (const recipe of this.recipes) {
+      if (this.mode === 'ORIGIN') {
+        addPoint(recipe.originCountry, 'Država', recipe.latitude, recipe.longitude, 6);
+        addPoint(recipe.originRegion, 'Region', recipe.latitude, recipe.longitude, 8);
+      } else {
+        addPoint(recipe.authorRegion, 'Region', recipe.latitude, recipe.longitude, 7);
+      }
+    }
+
+    this.locationSuggestions = Object.values(groups)
+      .map((g) => ({
+        label: g.label,
+        type: g.type,
+        latitude: g.lats.reduce((a, b) => a + b, 0) / g.lats.length,
+        longitude: g.lons.reduce((a, b) => a + b, 0) / g.lons.length,
+        zoom: g.zoom,
+        recipeCount: g.lats.length,
+      }))
+      .sort((a, b) => a.label.localeCompare(b.label, 'sr'));
+
+    this.filterSuggestions(this.locationSearchControl.value);
+  }
+
+  private filterSuggestions(query: string): void {
+    const normalized = query.trim().toLowerCase();
+    if (!normalized) {
+      this.filteredSuggestions = [...this.locationSuggestions];
+      return;
+    }
+    this.filteredSuggestions = this.locationSuggestions.filter((item) =>
+      item.label.toLowerCase().includes(normalized)
+    );
+  }
+
+  private focusCoordinates(latitude: number, longitude: number, zoom: number): void {
+    if (!this.mapInstance) {
+      return;
+    }
+    this.mapInstance.flyTo([latitude, longitude], zoom, { duration: 1.0 });
+  }
+
+  private fitAllMarkers(): void {
+    const L = this.leafletLib;
+    if (!L || !this.mapInstance || this.recipes.length === 0) {
+      return;
+    }
+    const bounds: Leaflet.LatLngExpression[] = this.recipes.map((r) => [r.latitude, r.longitude]);
+    this.mapInstance.fitBounds(L.latLngBounds(bounds), { padding: [45, 45], maxZoom: 7 });
   }
 
   private renderMarkers(): void {
@@ -114,7 +250,6 @@ export class Map implements AfterViewInit, OnDestroy {
       popupAnchor: [0, -28],
     });
 
-    const bounds: Leaflet.LatLngExpression[] = [];
     const coordUsage: Record<string, number> = {};
 
     for (const recipe of this.recipes) {
@@ -133,12 +268,9 @@ export class Map implements AfterViewInit, OnDestroy {
         `<strong>${this.escapeHtml(recipe.name)}</strong><br/><span>${label}</span>`
       );
       marker.addTo(this.markersLayer);
-      bounds.push([lat, lon]);
     }
 
-    if (bounds.length > 0) {
-      this.mapInstance.fitBounds(L.latLngBounds(bounds), { padding: [45, 45], maxZoom: 7 });
-    }
+    this.fitAllMarkers();
   }
 
   private escapeHtml(value: string): string {

@@ -5,7 +5,51 @@
       <p>Istražite recepte iz različitih delova sveta prema poreklu recepta ili regionu autora.</p>
     </div>
 
-    <div class="mode-controls">
+    <div class="map-toolbar">
+      <form class="location-search-form" (ngSubmit)="onSearchLocationSubmit()">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="location-search-field">
+          <mat-label>Pretraži državu ili region</mat-label>
+          <input
+            matInput
+            type="text"
+            [formControl]="locationSearchControl"
+            [matAutocomplete]="locationAuto"
+            placeholder="npr. Italija, Vojvodina, Srbija..."
+          />
+          @if (locationSearchControl.value) {
+            <button
+              mat-icon-button
+              matSuffix
+              type="button"
+              aria-label="Obriši pretragu"
+              (click)="clearLocationSearch()"
+            >
+              <mat-icon>close</mat-icon>
+            </button>
+          } @else {
+            <button
+              mat-icon-button
+              matSuffix
+              type="submit"
+              aria-label="Pronađi na mapi"
+              [disabled]="searchingLocation"
+            >
+              <mat-icon>search</mat-icon>
+            </button>
+          }
+          <mat-autocomplete #locationAuto="matAutocomplete">
+            @for (suggestion of filteredSuggestions; track suggestion.type + ':' + suggestion.label) {
+              <mat-option [value]="suggestion.label" (click)="onSelectSuggestion(suggestion)">
+                <div class="location-option">
+                  <span class="option-label">{{ suggestion.label }}</span>
+                  <span class="option-meta">{{ suggestion.type }} · {{ suggestion.recipeCount }}</span>
+                </div>
+              </mat-option>
+            }
+          </mat-autocomplete>
+        </mat-form-field>
+      </form>
+
       <mat-button-toggle-group
         [value]="mode"
         (change)="onModeChange($event.value)"
@@ -28,7 +72,7 @@
   }
 
   <div class="map-wrapper">
-    @if (loading) {
+    @if (loading || searchingLocation) {
       <div class="map-loading-overlay">
         <mat-spinner diameter="40"></mat-spinner>
       </div>
