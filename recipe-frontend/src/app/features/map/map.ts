@@ -1,5 +1,6 @@
 import {
   AfterViewInit,
+  ChangeDetectorRef,
   Component,
   ElementRef,
   NgZone,
@@ -33,6 +34,7 @@ export class Map implements OnInit, AfterViewInit, OnDestroy {
   private readonly recipeMapService = inject(RecipeMapService);
   private readonly router = inject(Router);
   private readonly ngZone = inject(NgZone);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   @ViewChild('mapContainer') mapContainer?: ElementRef<HTMLDivElement>;
 
@@ -40,7 +42,9 @@ export class Map implements OnInit, AfterViewInit, OnDestroy {
   recipes: RecipeMapItem[] = [];
   locationSuggestions: MapLocationSuggestion[] = [];
   filteredSuggestions: MapLocationSuggestion[] = [];
-  locationSearchControl = new FormControl('', { nonNullable: true });
+  locationSearchControl = new FormControl<string | MapLocationSuggestion>('', {
+    nonNullable: true,
+  });
 
   loading = false;
   searchingLocation = false;
@@ -52,9 +56,11 @@ export class Map implements OnInit, AfterViewInit, OnDestroy {
   private searchSub?: Subscription;
 
   ngOnInit(): void {
-    this.searchSub = this.locationSearchControl.valueChanges.subscribe((value: string) => {
-      this.filterSuggestions(value);
-    });
+    this.searchSub = this.locationSearchControl.valueChanges.subscribe(
+      (value: string | MapLocationSuggestion) => {
+        this.filterSuggestions(value);
+      }
+    );
   }
 
   ngAfterViewInit(): void {
@@ -72,6 +78,13 @@ export class Map implements OnInit, AfterViewInit, OnDestroy {
     }
   }
 
+  displaySuggestion(value: string | MapLocationSuggestion | null): string {
+    if (!value) {
+      return '';
+    }
+    return typeof value === 'string' ? value : value.label;
+  }
+
   onModeChange(newMode: MapDisplayMode): void {
     if (this.mode === newMode) {
       return;
@@ -86,7 +99,13 @@ export class Map implements OnInit, AfterViewInit, OnDestroy {
   }
 
   onSearchLocationSubmit(): void {
-    const query = this.locationSearchControl.value.trim();
+    const rawValue = this.locationSearchControl.value;
+    if (typeof rawValue !== 'string') {
+      this.focusCoordinates(rawValue.latitude, rawValue.longitude, rawValue.zoom);
+      return;
+    }
+
+    const query = rawValue.trim();
     if (!query) {
       return;
     }
@@ -101,14 +120,18 @@ export class Map implements OnInit, AfterViewInit, OnDestroy {
 
     this.searchingLocation = true;
     this.errorMessage = '';
+    this.cdr.markForCheck();
+
     this.recipeMapService.geocodeLocation(query).subscribe({
       next: (coords: MapCoordinates) => {
         this.searchingLocation = false;
         this.focusCoordinates(coords.latitude, coords.longitude, 6);
+        this.cdr.markForCheck();
       },
       error: (err: { error?: { message?: string } }) => {
         this.searchingLocation = false;
         this.errorMessage = err?.error?.message || 'Tražena lokacija nije pronađena na mapi.';
+        this.cdr.markForCheck();
       },
     });
   }
@@ -160,6 +183,7 @@ export class Map implements OnInit, AfterViewInit, OnDestroy {
   private loadRecipes(): void {
     this.loading = true;
     this.errorMessage = '';
+    this.cdr.markForCheck();
 
     this.recipeMapService.getMapRecipes(this.mode).subscribe({
       next: (items: RecipeMapItem[]) => {
@@ -167,10 +191,12 @@ export class Map implements OnInit, AfterViewInit, OnDestroy {
         this.loading = false;
         this.buildLocationSuggestions();
         this.renderMarkers();
+        this.cdr.markForCheck();
       },
       error: (err: { error?: { message?: string } }) => {
         this.loading = false;
         this.errorMessage = err?.error?.message || 'Greška pri učitavanju recepata na mapi.';
+        this.cdr.markForCheck();
       },
     });
   }
@@ -223,7 +249,8 @@ export class Map implements OnInit, AfterViewInit, OnDestroy {
     this.filterSuggestions(this.locationSearchControl.value);
   }
 
-  private filterSuggestions(query: string): void {
+  private filterSuggestions(value: string | MapLocationSuggestion): void {
+    const query = typeof value === 'string' ? value : value.label;
     const normalized = query.trim().toLowerCase();
     if (!normalized) {
       this.filteredSuggestions = [...this.locationSuggestions];

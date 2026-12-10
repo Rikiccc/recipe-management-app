@@ -16,30 +16,33 @@
             [matAutocomplete]="locationAuto"
             placeholder="npr. Italija, Vojvodina, Srbija..."
           />
-          @if (locationSearchControl.value) {
+          <div matSuffix class="search-suffix-actions">
+            @if (locationSearchControl.value) {
+              <button
+                mat-icon-button
+                type="button"
+                aria-label="Obriši pretragu"
+                (click)="clearLocationSearch()"
+              >
+                <mat-icon>close</mat-icon>
+              </button>
+            }
             <button
               mat-icon-button
-              matSuffix
-              type="button"
-              aria-label="Obriši pretragu"
-              (click)="clearLocationSearch()"
-            >
-              <mat-icon>close</mat-icon>
-            </button>
-          } @else {
-            <button
-              mat-icon-button
-              matSuffix
               type="submit"
               aria-label="Pronađi na mapi"
               [disabled]="searchingLocation"
             >
               <mat-icon>search</mat-icon>
             </button>
-          }
-          <mat-autocomplete #locationAuto="matAutocomplete">
+          </div>
+          <mat-autocomplete
+            #locationAuto="matAutocomplete"
+            [displayWith]="displaySuggestion"
+            (optionSelected)="onSelectSuggestion($event.option.value)"
+          >
             @for (suggestion of filteredSuggestions; track suggestion.type + ':' + suggestion.label) {
-              <mat-option [value]="suggestion.label" (click)="onSelectSuggestion(suggestion)">
+              <mat-option [value]="suggestion">
                 <div class="location-option">
                   <span class="option-label">{{ suggestion.label }}</span>
                   <span class="option-meta">{{ suggestion.type }} · {{ suggestion.recipeCount }}</span>
