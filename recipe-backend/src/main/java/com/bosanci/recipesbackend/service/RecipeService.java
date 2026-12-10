@@ -18,6 +18,7 @@ import com.bosanci.recipesbackend.repository.RatingRepository;
 import com.bosanci.recipesbackend.repository.RatingRepository.RatingSummary;
 import com.bosanci.recipesbackend.repository.RecipeRepository;
 import com.bosanci.recipesbackend.repository.UserRepository;
+import com.bosanci.recipesbackend.service.GeocodingService.Coordinates;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -45,6 +46,7 @@ public class RecipeService {
     private final RecipeRepository recipeRepository;
     private final RatingRepository ratingRepository;
     private final UserRepository userRepository;
+    private final GeocodingService geocodingService;
     private final AppProperties properties;
 
     public PageResponse<RecipeSummaryDto> getNewest(int page, int size) {
@@ -126,6 +128,14 @@ public class RecipeService {
         }
 
         return result;
+    }
+
+    public Coordinates geocodeMapSearch(String query) {
+        if (query == null || query.isBlank()) {
+            throw new BadRequestException("Unesite naziv države ili regiona za pretragu.");
+        }
+        return geocodingService.geocode(query.trim())
+                .orElseThrow(() -> new BadRequestException("Tražena lokacija nije pronađena na mapi."));
     }
 
     /** Full recipe with ingredients and steps. A recipe that does not exist (or was deleted) gives 404. */

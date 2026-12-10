@@ -5,6 +5,7 @@ import com.bosanci.recipesbackend.dto.RecipeDetailDto;
 import com.bosanci.recipesbackend.dto.RecipeMapItemDto;
 import com.bosanci.recipesbackend.dto.RecipeSummaryDto;
 import com.bosanci.recipesbackend.security.AuthenticatedUser;
+import com.bosanci.recipesbackend.service.GeocodingService.Coordinates;
 import com.bosanci.recipesbackend.service.RecipeService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -40,6 +41,11 @@ public class RecipeController {
     @GetMapping("/map")
     public List<RecipeMapItemDto> getForMap(@RequestParam(defaultValue = "ORIGIN") String mode) {
         return recipeService.getRecipesForMap(mode);
+    }
+
+    @GetMapping("/map/geocode")
+    public Coordinates geocodeLocation(@RequestParam String query) {
+        return recipeService.geocodeMapSearch(query);
     }
 
     @GetMapping("/{id}")

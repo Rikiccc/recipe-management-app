@@ -17,3 +17,17 @@ export interface RecipeMapItem {
   averageRating: number | null;
   ratingCount: number;
 }
+
+export interface MapLocationSuggestion {
+  label: string;
+  type: 'Država' | 'Region';
+  latitude: number;
+  longitude: number;
+  zoom: number;
+  recipeCount: number;
+}
+
+export interface MapCoordinates {
+  latitude: number;
+  longitude: number;
+}
