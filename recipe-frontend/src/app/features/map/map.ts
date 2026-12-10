@@ -2,6 +2,7 @@ import {
   AfterViewInit,
   Component,
   ElementRef,
+  NgZone,
   OnDestroy,
   OnInit,
   PLATFORM_ID,
@@ -10,6 +11,7 @@ import {
 } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { FormControl } from '@angular/forms';
+import { Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 import type * as Leaflet from 'leaflet';
 import {
@@ -29,6 +31,8 @@ import { RecipeMapService } from './services/recipe-map.service';
 export class Map implements OnInit, AfterViewInit, OnDestroy {
   private readonly platformId = inject(PLATFORM_ID);
   private readonly recipeMapService = inject(RecipeMapService);
+  private readonly router = inject(Router);
+  private readonly ngZone = inject(NgZone);
 
   @ViewChild('mapContainer') mapContainer?: ElementRef<HTMLDivElement>;
 
@@ -133,6 +137,21 @@ export class Map implements OnInit, AfterViewInit, OnDestroy {
       maxZoom: 18,
       attribution: '&copy; OpenStreetMap saradnici',
     }).addTo(this.mapInstance);
+
+    this.mapInstance.on('popupopen', (event: Leaflet.PopupEvent) => {
+      const popupEl = event.popup.getElement();
+      const link = popupEl?.querySelector<HTMLAnchorElement>('.recipe-popup-link');
+      const recipeIdAttr = link?.dataset['recipeId'];
+      if (link && recipeIdAttr) {
+        const recipeId = Number(recipeIdAttr);
+        link.addEventListener('click', (clickEvent: MouseEvent) => {
+          clickEvent.preventDefault();
+          this.ngZone.run(() => {
+            void this.router.navigate(['/recipes', recipeId]);
+          });
+        });
+      }
+    });
 
     this.markersLayer = L.layerGroup().addTo(this.mapInstance);
     this.loadRecipes();
@@ -263,14 +282,57 @@ export class Map implements OnInit, AfterViewInit, OnDestroy {
       const lon = recipe.longitude + radius * Math.cos(angle);
 
       const marker = L.marker([lat, lon], { icon: pinIcon });
-      const label = recipe.locationLabel ? this.escapeHtml(recipe.locationLabel) : 'Nepoznata lokacija';
-      marker.bindPopup(
-        `<strong>${this.escapeHtml(recipe.name)}</strong><br/><span>${label}</span>`
-      );
+      marker.bindPopup(this.buildPopupHtml(recipe), { maxWidth: 280, minWidth: 240 });
       marker.addTo(this.markersLayer);
     }
 
     this.fitAllMarkers();
+  }
+
+  private buildPopupHtml(recipe: RecipeMapItem): string {
+    const safeName = this.escapeHtml(recipe.name);
+    const safeAuthor = recipe.authorUsername
+      ? this.escapeHtml(recipe.authorUsername)
+      : 'Nepoznat autor';
+    const dishTypeHtml = recipe.dishType
+      ? `<span class="recipe-popup-badge">${this.escapeHtml(recipe.dishType)}</span>`
+      : '';
+
+    const originParts = [recipe.originCity, recipe.originRegion, recipe.originCountry]
+      .filter((part): part is string => Boolean(part && part.trim()))
+      .map((part) => this.escapeHtml(part.trim()));
+    const originText = originParts.length > 0 ? originParts.join(', ') : 'Nije navedeno';
+
+    const authorRegionHtml =
+      this.mode === 'AUTHOR' && recipe.authorRegion
+        ? `<div class="recipe-popup-meta"><strong>Region autora:</strong> ${this.escapeHtml(recipe.authorRegion)}</div>`
+        : '';
+
+    const ratingHtml =
+      recipe.averageRating !== null && recipe.ratingCount > 0
+        ? `<div class="recipe-popup-rating">★ ${recipe.averageRating.toFixed(1)} <span>(${recipe.ratingCount})</span></div>`
+        : '<div class="recipe-popup-rating muted">Bez ocena</div>';
+
+    const imageHtml = recipe.mainImageUrl
+      ? `<img class="recipe-popup-image" src="${this.escapeHtml(recipe.mainImageUrl)}" alt="${safeName}" />`
+      : '<div class="recipe-popup-image-placeholder">Nema fotografije</div>';
+
+    return `
+      <div class="recipe-popup-card">
+        ${imageHtml}
+        <div class="recipe-popup-body">
+          ${dishTypeHtml}
+          <h3 class="recipe-popup-title">${safeName}</h3>
+          <div class="recipe-popup-meta"><strong>Autor:</strong> ${safeAuthor}</div>
+          <div class="recipe-popup-meta"><strong>Poreklo:</strong> ${originText}</div>
+          ${authorRegionHtml}
+          ${ratingHtml}
+          <a class="recipe-popup-link" href="/recipes/${recipe.id}" data-recipe-id="${recipe.id}">
+            Pogledaj recept →
+          </a>
+        </div>
+      </div>
+    `;
   }
 
   private escapeHtml(value: string): string {
