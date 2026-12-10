@@ -1,8 +1,8 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { UpdateProfileRequest, User, UserProfile } from '../models';
+import { Page, RecipeSummary, UpdateProfileRequest, User, UserProfile } from '../models';
 
 @Injectable({ providedIn: 'root' })
 export class UserService {
@@ -11,6 +11,12 @@ export class UserService {
 
   getProfile(id: number): Observable<UserProfile> {
     return this.http.get<UserProfile>(`${this.baseUrl}/${id}/profile`);
+  }
+
+  /** Recipes published on the profile of the given user, newest first. */
+  getRecipes(userId: number, page = 0, size = 12): Observable<Page<RecipeSummary>> {
+    const params = new HttpParams().set('page', page).set('size', size);
+    return this.http.get<Page<RecipeSummary>>(`${this.baseUrl}/${userId}/recipes`, { params });
   }
 
   updateProfile(request: UpdateProfileRequest): Observable<User> {

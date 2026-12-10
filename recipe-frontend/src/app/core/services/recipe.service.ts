@@ -2,7 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { Page, RecipeSummary } from '../models';
+import { Page, RecipeDetail, RecipeSummary } from '../models';
 
 
 @Injectable({ providedIn: 'root' })
@@ -22,6 +22,16 @@ export class RecipeService {
     return this.http.get<Page<RecipeSummary>>(`${this.baseUrl}/popular`, {
       params: this.pageParams(page, size),
     });
+  }
+
+  /** Full recipe with ingredients and steps. The backend answers 404 for missing or deleted recipes. */
+  getById(id: number): Observable<RecipeDetail> {
+    return this.http.get<RecipeDetail>(`${this.baseUrl}/${id}`);
+  }
+
+  /** Deletes a recipe of the logged-in user. The backend answers 403 for recipes of other users. */
+  delete(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/${id}`);
   }
 
   private pageParams(page: number, size: number): HttpParams {

@@ -97,6 +97,12 @@
       </mat-card-content>
     </mat-card>
 
+    <app-profile-recipes
+      [userId]="p.id"
+      [isOwn]="isOwn()"
+      (recipeDeleted)="onRecipeDeleted()"
+    />
+
     @if (isOwn()) {
       <app-change-password />
     }

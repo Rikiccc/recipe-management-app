@@ -1,0 +1,85 @@
+<div class="page">
+  @if (loading()) {
+    <div class="center-block" role="status">
+      <mat-spinner diameter="40"></mat-spinner>
+      <p>Učitavam recept...</p>
+    </div>
+  } @else if (unavailable()) {
+    <div class="notice" role="alert">
+      <mat-icon>search_off</mat-icon>
+      <p>Ovaj recept nije dostupan. Možda je obrisan ili nikada nije postojao.</p>
+    </div>
+    <a mat-stroked-button routerLink="/home">Nazad na početnu</a>
+  } @else if (error(); as message) {
+    <div class="notice error" role="alert">
+      <mat-icon>error_outline</mat-icon>
+      <p>{{ message }}</p>
+    </div>
+    <a mat-stroked-button routerLink="/home">Nazad na početnu</a>
+  } @else if (recipe(); as r) {
+    <button mat-button type="button" class="back" (click)="goBack()">
+      <mat-icon>arrow_back</mat-icon>
+      Nazad
+    </button>
+
+    <article>
+      <header class="head">
+        @if (r.mainImageUrl) {
+          <img class="cover" [src]="r.mainImageUrl" [alt]="r.name" />
+        } @else {
+          <div class="cover placeholder" aria-hidden="true">
+            <mat-icon>restaurant</mat-icon>
+          </div>
+        }
+
+        <div class="summary">
+          <h1>{{ r.name }}</h1>
+          <a class="author" [routerLink]="['/profile', r.authorId]">
+            <mat-icon>person</mat-icon>{{ r.authorUsername }}
+          </a>
+
+          <div class="rating" [attr.aria-label]="'Ocena ' + (r.averageRating ?? 0) + ' od 5'">
+            @for (star of stars(); track $index) {
+              <mat-icon>{{ star }}</mat-icon>
+            }
+            @if (r.ratingCount > 0) {
+              <span class="rating-text">{{ r.averageRating }} ({{ r.ratingCount }})</span>
+            } @else {
+              <span class="rating-text">Bez ocena</span>
+            }
+          </div>
+
+          <ul class="meta">
+            <li><mat-icon>schedule</mat-icon>Vreme pripreme: {{ preparationTime() }}</li>
+            <li><mat-icon>group</mat-icon>Porcije: {{ r.servings }}</li>
+            <li><mat-icon>event</mat-icon>Objavljeno: {{ r.createdAt | date: 'dd.MM.yyyy.' }}</li>
+          </ul>
+
+          @if (tags().length) {
+            <mat-chip-set aria-label="Tip recepta">
+              @for (tag of tags(); track tag) {
+                <mat-chip>{{ tag }}</mat-chip>
+              }
+            </mat-chip-set>
+          }
+
+          @if (r.allergens.length) {
+            <p class="allergens">
+              <mat-icon>warning_amber</mat-icon>
+              Alergeni: {{ r.allergens.join(', ') }}
+            </p>
+          }
+        </div>
+      </header>
+
+      @if (r.description) {
+        <p class="description">{{ r.description }}</p>
+      }
+
+      <div class="sections">
+        <app-recipe-ingredients [ingredients]="r.ingredients" />
+        <app-recipe-steps [steps]="r.steps" />
+      </div>
+    </article>
+  }
+</div>
