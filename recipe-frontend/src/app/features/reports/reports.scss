@@ -1,0 +1,180 @@
+:host {
+  display: block;
+  padding: 24px 16px 48px;
+}
+
+.page {
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+.head {
+  margin-bottom: 16px;
+
+  h1 {
+    margin: 0 0 4px;
+    font-size: 28px;
+    font-weight: 500;
+  }
+
+  p {
+    margin: 0;
+    color: rgba(0, 0, 0, 0.6);
+  }
+}
+
+.filters {
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.center {
+  display: flex;
+  justify-content: center;
+  padding: 48px 0;
+}
+
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 24px;
+  border-radius: 12px;
+  background: #f6f2ee;
+  color: rgba(0, 0, 0, 0.7);
+
+  p {
+    margin: 0 0 8px;
+  }
+
+  mat-icon {
+    color: #8d6e63;
+  }
+
+  &.error mat-icon {
+    color: #b3261e;
+  }
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition: opacity 0.2s ease;
+
+  &.dimmed {
+    opacity: 0.5;
+  }
+}
+
+.report mat-card-content {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.target {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 17px;
+  font-weight: 500;
+
+  a {
+    color: inherit;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  .type {
+    font-size: 12px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: rgba(0, 0, 0, 0.55);
+  }
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 500;
+
+  mat-icon {
+    font-size: 16px;
+    width: 16px;
+    height: 16px;
+  }
+
+  &.new {
+    background: #e8f0fe;
+    color: #1a57b5;
+  }
+
+  &.accepted {
+    background: #e6f4ea;
+    color: #1e7a34;
+  }
+
+  &.rejected {
+    background: #fdecea;
+    color: #b3261e;
+  }
+
+  &.withdrawn {
+    background: #eeeeee;
+    color: rgba(0, 0, 0, 0.6);
+  }
+}
+
+.reason {
+  margin: 0;
+  color: rgba(0, 0, 0, 0.8);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.rejection {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #fdecea;
+  color: #7a1c15;
+  font-size: 14px;
+}
+
+.footer {
+  margin-top: 4px;
+}
+
+.dates {
+  font-size: 13px;
+  color: rgba(0, 0, 0, 0.55);
+}
+
+.withdraw {
+  color: #b3261e;
+}
+
+mat-paginator {
+  margin-top: 16px;
+  background: transparent;
+}
