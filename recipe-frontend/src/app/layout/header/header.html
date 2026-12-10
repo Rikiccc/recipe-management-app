@@ -32,6 +32,7 @@
           <a mat-menu-item routerLink="/admin/users"><mat-icon>group</mat-icon>Korisnici</a>
         }
         <a mat-menu-item routerLink="/profile"><mat-icon>person</mat-icon>Moj profil</a>
+        <a mat-menu-item routerLink="/reports"><mat-icon>flag</mat-icon>Moje prijave</a>
         <button mat-menu-item type="button" (click)="openProposeCategory()"><mat-icon>category</mat-icon>Predloži kategoriju</button>
         <button mat-menu-item type="button" (click)="logout()"><mat-icon>logout</mat-icon>Odjava</button>
       </mat-menu>
@@ -53,6 +54,7 @@
           <a mat-menu-item routerLink="/admin/users">Korisnici</a>
         }
         <a mat-menu-item routerLink="/profile">Moj profil</a>
+        <a mat-menu-item routerLink="/reports">Moje prijave</a>
         <button mat-menu-item type="button" (click)="openProposeCategory()">Predloži kategoriju</button>
         <button mat-menu-item type="button" (click)="logout()">Odjava</button>
       } @else {

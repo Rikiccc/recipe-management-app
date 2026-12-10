@@ -1,1 +1,110 @@
-<p>reports works!</p>
+<section class="page">
+  <header class="head">
+    <div>
+      <h1>Moje prijave</h1>
+      <p>Pratite status prijava koje ste poslali. Prijavu možete povući dok čeka odluku administratora.</p>
+    </div>
+  </header>
+
+  <mat-button-toggle-group
+    class="filters"
+    [value]="filter()"
+    (change)="onFilterChange($event.value)"
+    aria-label="Filter po statusu"
+  >
+    @for (option of filters; track option.value) {
+      <mat-button-toggle [value]="option.value">{{ option.label }}</mat-button-toggle>
+    }
+  </mat-button-toggle-group>
+
+  @if (loading() && !reports().length) {
+    <div class="center" role="status">
+      <mat-spinner diameter="40"></mat-spinner>
+    </div>
+  } @else if (error(); as message) {
+    <div class="notice error" role="alert">
+      <mat-icon>cloud_off</mat-icon>
+      <div>
+        <p>{{ message }}</p>
+        <button mat-stroked-button type="button" (click)="load()">
+          <mat-icon>refresh</mat-icon>
+          Pokušaj ponovo
+        </button>
+      </div>
+    </div>
+  } @else if (!reports().length) {
+    <div class="notice">
+      <mat-icon>flag</mat-icon>
+      <p>
+        @if (filter() === 'ALL') {
+          Još niste prijavili nijedan sadržaj. Neprikladan recept možete prijaviti na stranici recepta.
+        } @else {
+          Nema prijava sa ovim statusom.
+        }
+      </p>
+    </div>
+  } @else {
+    <ul class="list" [class.dimmed]="loading()">
+      @for (report of reports(); track report.id) {
+        <li>
+          <mat-card appearance="outlined" class="report">
+            <mat-card-content>
+              <div class="row">
+                <div class="target">
+                  <span class="type">{{ targetLabel(report.targetType) }}</span>
+                  @if (report.targetType === 'RECIPE') {
+                    <a [routerLink]="['/recipes', report.targetId]">{{ report.targetTitle }}</a>
+                  } @else {
+                    <span>{{ report.targetTitle }}</span>
+                  }
+                </div>
+                <span [class]="'status ' + report.status.toLowerCase()">
+                  <mat-icon>{{ statusIcon(report.status) }}</mat-icon>
+                  {{ statusLabel(report.status) }}
+                </span>
+              </div>
+
+              <p class="reason">{{ report.reason }}</p>
+
+              @if (report.status === 'REJECTED' && report.rejectionReason) {
+                <p class="rejection">
+                  <strong>Razlog odbijanja:</strong> {{ report.rejectionReason }}
+                </p>
+              }
+
+              <div class="row footer">
+                <span class="dates">
+                  Poslato {{ report.createdAt | date: 'dd.MM.yyyy. HH:mm' }}
+                  @if (report.resolvedAt) {
+                    · Obrađeno {{ report.resolvedAt | date: 'dd.MM.yyyy. HH:mm' }}
+                  }
+                </span>
+                @if (report.status === 'NEW') {
+                  <button
+                    mat-button
+                    type="button"
+                    class="withdraw"
+                    [disabled]="withdrawingId() === report.id"
+                    (click)="withdraw(report)"
+                  >
+                    <mat-icon>undo</mat-icon>
+                    Povuci prijavu
+                  </button>
+                }
+              </div>
+            </mat-card-content>
+          </mat-card>
+        </li>
+      }
+    </ul>
+
+    <mat-paginator
+      [length]="total()"
+      [pageIndex]="page()"
+      [pageSize]="size()"
+      [pageSizeOptions]="pageSizeOptions"
+      (page)="onPage($event)"
+      aria-label="Izbor stranice"
+    ></mat-paginator>
+  }
+</section>

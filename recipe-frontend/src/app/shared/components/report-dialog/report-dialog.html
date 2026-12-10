@@ -1,0 +1,53 @@
+<h2 mat-dialog-title>Prijavi sadržaj</h2>
+
+<form [formGroup]="form" (ngSubmit)="submit()">
+  <mat-dialog-content class="content">
+    <p class="target">
+      <mat-icon>flag</mat-icon>
+      <span>{{ data.targetTitle }}</span>
+    </p>
+
+    <mat-form-field appearance="outline" class="full-width">
+      <mat-label>Razlog prijave</mat-label>
+      <mat-select formControlName="category">
+        @for (reason of reasons; track reason) {
+          <mat-option [value]="reason">{{ reason }}</mat-option>
+        }
+      </mat-select>
+      @if (form.controls.category.hasError('required')) {
+        <mat-error>Izaberite razlog prijave.</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="full-width">
+      <mat-label>{{ detailsRequired ? 'Opis problema' : 'Dodatni opis (opciono)' }}</mat-label>
+      <textarea
+        matInput
+        rows="4"
+        formControlName="details"
+        placeholder="Opišite šta nije u redu sa ovim sadržajem..."
+      ></textarea>
+      <mat-hint align="end">{{ form.controls.details.value.length }} / 900</mat-hint>
+      @if (form.controls.details.hasError('minlength')) {
+        <mat-error>Opis mora imati najmanje 10 karaktera.</mat-error>
+      }
+      @if (form.controls.details.hasError('maxlength')) {
+        <mat-error>Opis može imati najviše 900 karaktera.</mat-error>
+      }
+    </mat-form-field>
+
+    @if (error(); as message) {
+      <p class="error" role="alert">
+        <mat-icon>error_outline</mat-icon>
+        <span>{{ message }}</span>
+      </p>
+    }
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" (click)="dialogRef.close()">Otkaži</button>
+    <button mat-flat-button type="submit" [disabled]="submitting()">
+      {{ submitting() ? 'Šaljem...' : 'Pošalji prijavu' }}
+    </button>
+  </mat-dialog-actions>
+</form>

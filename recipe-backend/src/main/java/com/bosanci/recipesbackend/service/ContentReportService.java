@@ -1,0 +1,118 @@
+package com.bosanci.recipesbackend.service;
+
+import com.bosanci.recipesbackend.dto.CreateReportRequest;
+import com.bosanci.recipesbackend.dto.PageResponse;
+import com.bosanci.recipesbackend.dto.ReportDto;
+import com.bosanci.recipesbackend.exception.BadRequestException;
+import com.bosanci.recipesbackend.exception.ForbiddenException;
+import com.bosanci.recipesbackend.exception.ResourceNotFoundException;
+import com.bosanci.recipesbackend.model.ContentReport;
+import com.bosanci.recipesbackend.model.Recipe;
+import com.bosanci.recipesbackend.model.ReportStatus;
+import com.bosanci.recipesbackend.model.ReportTargetType;
+import com.bosanci.recipesbackend.model.User;
+import com.bosanci.recipesbackend.repository.ContentReportRepository;
+import com.bosanci.recipesbackend.repository.RecipeRepository;
+import com.bosanci.recipesbackend.repository.UserRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+
+@Service
+@RequiredArgsConstructor
+@Transactional
+public class ContentReportService {
+
+    private static final int MAX_PAGE_SIZE = 50;
+
+    private final ContentReportRepository reportRepository;
+    private final RecipeRepository recipeRepository;
+    private final UserRepository userRepository;
+
+    public ReportDto create(Long userId, CreateReportRequest request) {
+        User reporter = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Korisnik nije pronađen."));
+
+        String targetTitle = resolveTargetTitle(request.getTargetType(), request.getTargetId(), userId);
+
+        boolean alreadyReported = reportRepository.existsByReporterIdAndTargetTypeAndTargetIdAndStatus(
+                userId, request.getTargetType(), request.getTargetId(), ReportStatus.NEW);
+        if (alreadyReported) {
+            throw new BadRequestException("Već ste prijavili ovaj sadržaj. Prijava čeka odluku administratora.");
+        }
+
+        ContentReport report = new ContentReport();
+        report.setTargetType(request.getTargetType());
+        report.setTargetId(request.getTargetId());
+        report.setTargetTitle(targetTitle);
+        report.setReason(request.getReason().trim());
+        report.setReporter(reporter);
+        report.setStatus(ReportStatus.NEW);
+
+        return toDto(reportRepository.save(report));
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<ReportDto> getMyReports(Long userId, ReportStatus status, int page, int size) {
+        PageRequest pageRequest = pageRequest(page, size);
+        Page<ContentReport> reports = status == null
+                ? reportRepository.findByReporterIdOrderByCreatedAtDesc(userId, pageRequest)
+                : reportRepository.findByReporterIdAndStatusOrderByCreatedAtDesc(userId, status, pageRequest);
+        return PageResponse.of(reports, list -> list.stream().map(this::toDto).toList());
+    }
+
+    public ReportDto withdraw(Long userId, Long reportId) {
+        ContentReport report = reportRepository.findById(reportId)
+                .orElseThrow(() -> new ResourceNotFoundException("Prijava nije pronađena."));
+        if (!report.getReporter().getId().equals(userId)) {
+            throw new ForbiddenException("Možete povući samo svoje prijave.");
+        }
+        if (report.getStatus() != ReportStatus.NEW) {
+            throw new BadRequestException("Prijava je već obrađena i ne može se povući.");
+        }
+        report.setStatus(ReportStatus.WITHDRAWN);
+        report.setResolvedAt(LocalDateTime.now());
+        return toDto(report);
+    }
+
+    private String resolveTargetTitle(ReportTargetType type, Long targetId, Long userId) {
+        if (type != ReportTargetType.RECIPE) {
+            throw new BadRequestException("Prijavljivanje ove vrste sadržaja još nije podržano.");
+        }
+        Recipe recipe = recipeRepository.findById(targetId)
+                .orElseThrow(() -> new ResourceNotFoundException("Recept", targetId));
+        if (recipe.getAuthor().getId().equals(userId)) {
+            throw new BadRequestException("Ne možete prijaviti svoj recept.");
+        }
+        return recipe.getName();
+    }
+
+    private PageRequest pageRequest(int page, int size) {
+        if (page < 0) {
+            throw new BadRequestException("Broj stranice ne može biti negativan.");
+        }
+        if (size < 1 || size > MAX_PAGE_SIZE) {
+            throw new BadRequestException("Veličina stranice mora biti između 1 i " + MAX_PAGE_SIZE + ".");
+        }
+        return PageRequest.of(page, size);
+    }
+
+    private ReportDto toDto(ContentReport report) {
+        return new ReportDto(
+                report.getId(),
+                report.getTargetType(),
+                report.getTargetId(),
+                report.getTargetTitle(),
+                report.getReason(),
+                report.getStatus(),
+                report.getRejectionReason(),
+                report.getReporter().getUsername(),
+                report.getCreatedAt(),
+                report.getResolvedAt()
+        );
+    }
+}
