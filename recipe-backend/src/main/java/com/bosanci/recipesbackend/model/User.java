@@ -29,6 +29,12 @@ public class User {
     private String profileImage;
     private String region;
 
+    @Column(name = "region_latitude")
+    private Double regionLatitude;
+
+    @Column(name = "region_longitude")
+    private Double regionLongitude;
+
     @Column(length = 1000)
     private String biography;
 

@@ -1,1 +1,38 @@
-<p>map works!</p>
+<section class="map-page">
+  <header class="map-header">
+    <div class="header-text">
+      <h1>Mapa recepata</h1>
+      <p>Istražite recepte iz različitih delova sveta prema poreklu recepta ili regionu autora.</p>
+    </div>
+
+    <div class="mode-controls">
+      <mat-button-toggle-group
+        [value]="mode"
+        (change)="onModeChange($event.value)"
+        aria-label="Režim prikaza mape"
+      >
+        <mat-button-toggle value="ORIGIN">
+          <mat-icon>public</mat-icon>
+          Poreklo recepta
+        </mat-button-toggle>
+        <mat-button-toggle value="AUTHOR">
+          <mat-icon>person_pin_circle</mat-icon>
+          Region autora
+        </mat-button-toggle>
+      </mat-button-toggle-group>
+    </div>
+  </header>
+
+  @if (errorMessage) {
+    <div class="map-error">{{ errorMessage }}</div>
+  }
+
+  <div class="map-wrapper">
+    @if (loading) {
+      <div class="map-loading-overlay">
+        <mat-spinner diameter="40"></mat-spinner>
+      </div>
+    }
+    <div #mapContainer class="leaflet-container-box"></div>
+  </div>
+</section>

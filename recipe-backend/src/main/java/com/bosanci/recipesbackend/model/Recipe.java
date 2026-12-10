@@ -52,10 +52,8 @@ public class Recipe {
     @Column(nullable = false)
     private Integer servings;
 
-
     @Column(name = "preparation_time_minutes", nullable = false)
     private Integer preparationTimeMinutes;
-
 
     @OneToMany(mappedBy = "recipe", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("position ASC")
@@ -69,6 +67,21 @@ public class Recipe {
 
     @Column(name = "main_image_url")
     private String mainImageUrl;
+
+    @Column(name = "origin_country", length = 100)
+    private String originCountry;
+
+    @Column(name = "origin_region", length = 100)
+    private String originRegion;
+
+    @Column(name = "origin_city", length = 100)
+    private String originCity;
+
+    @Column(name = "origin_latitude")
+    private Double originLatitude;
+
+    @Column(name = "origin_longitude")
+    private Double originLongitude;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;

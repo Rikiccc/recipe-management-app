@@ -5,6 +5,7 @@ import com.bosanci.recipesbackend.dto.PageResponse;
 import com.bosanci.recipesbackend.dto.PreparationStepDto;
 import com.bosanci.recipesbackend.dto.RecipeDetailDto;
 import com.bosanci.recipesbackend.dto.RecipeIngredientDto;
+import com.bosanci.recipesbackend.dto.RecipeMapItemDto;
 import com.bosanci.recipesbackend.dto.RecipeSummaryDto;
 import com.bosanci.recipesbackend.exception.BadRequestException;
 import com.bosanci.recipesbackend.exception.ForbiddenException;
@@ -25,18 +26,18 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class RecipeService {
-
 
     private static final int POPULARITY_PERIOD_DAYS = 30;
     private static final int MAX_PAGE_SIZE = 50;
@@ -55,6 +56,76 @@ public class RecipeService {
     public PageResponse<RecipeSummaryDto> getPopular(int page, int size) {
         LocalDateTime since = LocalDateTime.now().minusDays(POPULARITY_PERIOD_DAYS);
         return toPageResponse(recipeRepository.findPopularSince(since, pageRequest(page, size, Sort.unsorted())));
+    }
+
+    public List<RecipeMapItemDto> getRecipesForMap(String mode) {
+        String normalizedMode = (mode == null || mode.isBlank()) ? "ORIGIN" : mode.trim().toUpperCase();
+        if (!"ORIGIN".equals(normalizedMode) && !"AUTHOR".equals(normalizedMode)) {
+            throw new BadRequestException("Nepoznat režim prikaza mape. Dozvoljene vrednosti su ORIGIN i AUTHOR.");
+        }
+
+        List<Recipe> recipes = recipeRepository.findAllForMap();
+        if (recipes.isEmpty()) {
+            return List.of();
+        }
+
+        List<Long> ids = new ArrayList<>();
+        for (Recipe recipe : recipes) {
+            ids.add(recipe.getId());
+        }
+
+        Map<Long, RatingSummary> ratingsByRecipeId = new HashMap<>();
+        for (RatingSummary summary : ratingRepository.summarize(ids)) {
+            ratingsByRecipeId.put(summary.getRecipeId(), summary);
+        }
+
+        List<RecipeMapItemDto> result = new ArrayList<>();
+        for (Recipe recipe : recipes) {
+            User author = recipe.getAuthor();
+            Double latitude;
+            Double longitude;
+            String locationLabel;
+
+            if ("AUTHOR".equals(normalizedMode)) {
+                if (author == null || author.getRegionLatitude() == null || author.getRegionLongitude() == null) {
+                    continue;
+                }
+                latitude = author.getRegionLatitude();
+                longitude = author.getRegionLongitude();
+                locationLabel = author.getRegion();
+            } else {
+                if (recipe.getOriginLatitude() == null || recipe.getOriginLongitude() == null) {
+                    continue;
+                }
+                latitude = recipe.getOriginLatitude();
+                longitude = recipe.getOriginLongitude();
+                locationLabel = buildOriginLabel(recipe);
+            }
+
+            RatingSummary rating = ratingsByRecipeId.get(recipe.getId());
+            Double averageRating = rating == null ? null : Math.round(rating.getAverageScore() * 10.0) / 10.0;
+            long ratingCount = rating == null ? 0 : rating.getRatingCount();
+
+            result.add(new RecipeMapItemDto(
+                    recipe.getId(),
+                    recipe.getName(),
+                    author != null ? author.getId() : null,
+                    author != null ? author.getUsername() : null,
+                    recipe.getDishType() != null ? recipe.getDishType().getName() : null,
+                    recipe.getOriginCountry(),
+                    recipe.getOriginRegion(),
+                    recipe.getOriginCity(),
+                    author != null ? author.getRegion() : null,
+                    locationLabel,
+                    latitude,
+                    longitude,
+                    publicUrl(recipe.getMainImageUrl()),
+                    averageRating,
+                    ratingCount
+            ));
+        }
+
+        return result;
     }
 
     /** Full recipe with ingredients and steps. A recipe that does not exist (or was deleted) gives 404. */
@@ -85,6 +156,20 @@ public class RecipeService {
         }
         ratingRepository.deleteByRecipeId(recipeId);
         recipeRepository.delete(recipe);
+    }
+
+    private String buildOriginLabel(Recipe recipe) {
+        List<String> parts = new ArrayList<>();
+        if (recipe.getOriginCity() != null && !recipe.getOriginCity().isBlank()) {
+            parts.add(recipe.getOriginCity().trim());
+        }
+        if (recipe.getOriginRegion() != null && !recipe.getOriginRegion().isBlank()) {
+            parts.add(recipe.getOriginRegion().trim());
+        }
+        if (recipe.getOriginCountry() != null && !recipe.getOriginCountry().isBlank()) {
+            parts.add(recipe.getOriginCountry().trim());
+        }
+        return parts.isEmpty() ? null : String.join(", ", parts);
     }
 
     private PageRequest pageRequest(int page, int size, Sort sort) {

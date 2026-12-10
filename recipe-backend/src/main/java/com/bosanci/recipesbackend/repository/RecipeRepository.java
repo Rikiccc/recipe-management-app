@@ -9,11 +9,16 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 public interface RecipeRepository extends JpaRepository<Recipe, Long> {
     @EntityGraph(attributePaths = {"author", "mealType", "dishType", "dietType"})
     Page<Recipe> findAllBy(Pageable pageable);
+
+    @EntityGraph(attributePaths = {"author", "dishType"})
+    @Query("select r from Recipe r order by r.createdAt desc, r.id desc")
+    List<Recipe> findAllForMap();
 
     @Query(value = """
             select r from Recipe r
