@@ -9,12 +9,14 @@ import { MatChipsModule } from '@angular/material/chips';
 import { MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
 import { RecipeCard } from './components/recipe-card/recipe-card';
 import { ConfirmDialog } from './components/confirm-dialog/confirm-dialog';
 import { ProposeCategoryDialog } from './components/propose-category-dialog/propose-category-dialog';
+import { ReportDialog } from './components/report-dialog/report-dialog';
 
 @NgModule({
-  declarations: [RecipeCard, ConfirmDialog, ProposeCategoryDialog],
+  declarations: [RecipeCard, ConfirmDialog, ProposeCategoryDialog, ReportDialog],
   imports: [
     CommonModule,
     RouterModule,
@@ -25,8 +27,9 @@ import { ProposeCategoryDialog } from './components/propose-category-dialog/prop
     MatChipsModule,
     MatDialogModule,
     MatFormFieldModule,
-    MatInputModule
+    MatInputModule,
+    MatSelectModule
   ],
-  exports: [RecipeCard, ConfirmDialog, ProposeCategoryDialog]
+  exports: [RecipeCard, ConfirmDialog, ProposeCategoryDialog, ReportDialog]
 })
 export class SharedModule {}

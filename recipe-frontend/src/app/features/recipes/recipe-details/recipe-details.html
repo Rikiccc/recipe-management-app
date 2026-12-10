@@ -17,10 +17,18 @@
     </div>
     <a mat-stroked-button routerLink="/home">Nazad na početnu</a>
   } @else if (recipe(); as r) {
-    <button mat-button type="button" class="back" (click)="goBack()">
-      <mat-icon>arrow_back</mat-icon>
-      Nazad
-    </button>
+    <div class="toolbar">
+      <button mat-button type="button" class="back" (click)="goBack()">
+        <mat-icon>arrow_back</mat-icon>
+        Nazad
+      </button>
+      @if (canReport()) {
+        <button mat-stroked-button type="button" class="report" (click)="openReport()">
+          <mat-icon>flag</mat-icon>
+          Prijavi recept
+        </button>
+      }
+    </div>
 
     <article>
       <header class="head">

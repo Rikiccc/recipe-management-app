@@ -4,10 +4,16 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { EMPTY, catchError, switchMap, tap } from 'rxjs';
+import { MatDialog } from '@angular/material/dialog';
+import { AuthService } from '../../../core/auth';
 import { RecipeDetail } from '../../../core/models';
 import { toErrorMessage } from '../../../core/services/api-error.util';
 import { RecipeService } from '../../../core/services/recipe.service';
 import { formatDuration } from '../../../shared/utils/duration';
+import {
+  ReportDialog,
+  ReportDialogData,
+} from '../../../shared/components/report-dialog/report-dialog';
 
 @Component({
   selector: 'app-recipe-details',
@@ -20,12 +26,20 @@ export class RecipeDetails {
   private readonly recipes = inject(RecipeService);
   private readonly router = inject(Router);
   private readonly location = inject(Location);
+  private readonly auth = inject(AuthService);
+  private readonly dialog = inject(MatDialog);
 
   readonly recipe = signal<RecipeDetail | null>(null);
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
   /** True when the recipe does not exist (or was deleted), so it cannot be opened. */
   readonly unavailable = signal(false);
+
+  readonly canReport = computed(() => {
+    const user = this.auth.user();
+    const recipe = this.recipe();
+    return !!user && !!recipe && user.id !== recipe.authorId;
+  });
 
   readonly preparationTime = computed(() => {
     const recipe = this.recipe();
@@ -90,5 +104,16 @@ export class RecipeDetails {
     }
     const authorId = this.recipe()?.authorId;
     void this.router.navigate(authorId ? ['/profile', authorId] : ['/home']);
+  }
+
+  openReport(): void {
+    const recipe = this.recipe();
+    if (!recipe) {
+      return;
+    }
+    this.dialog.open<ReportDialog, ReportDialogData>(ReportDialog, {
+      width: '480px',
+      data: { targetType: 'RECIPE', targetId: recipe.id, targetTitle: recipe.name },
+    });
   }
 }
