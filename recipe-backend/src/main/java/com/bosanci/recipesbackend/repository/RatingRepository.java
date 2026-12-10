@@ -19,6 +19,8 @@ public interface RatingRepository extends JpaRepository<Rating, Long> {
             """)
     List<RatingSummary> summarize(@Param("recipeIds") Collection<Long> recipeIds);
 
+    void deleteByRecipeId(Long recipeId);
+
     interface RatingSummary {
         Long getRecipeId();
 

@@ -1,5 +1,6 @@
 import { Component, computed, input } from '@angular/core';
 import { RecipeSummary } from '../../../core/models';
+import { formatDuration } from '../../utils/duration';
 
 
 @Component({
@@ -30,13 +31,5 @@ export class RecipeCard {
     return [r.mealType, r.dishType, r.dietType].filter((tag): tag is string => !!tag);
   });
 
-  readonly preparationTime = computed(() => {
-    const minutes = this.recipe().preparationTimeMinutes;
-    if (minutes < 60) {
-      return `${minutes} min`;
-    }
-    const hours = Math.floor(minutes / 60);
-    const rest = minutes % 60;
-    return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
-  });
+  readonly preparationTime = computed(() => formatDuration(this.recipe().preparationTimeMinutes));
 }

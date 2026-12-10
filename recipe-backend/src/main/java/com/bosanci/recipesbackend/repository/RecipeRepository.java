@@ -10,6 +10,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 public interface RecipeRepository extends JpaRepository<Recipe, Long> {
     @EntityGraph(attributePaths = {"author", "mealType", "dishType", "dietType"})
@@ -27,6 +28,12 @@ public interface RecipeRepository extends JpaRepository<Recipe, Long> {
             """,
             countQuery = "select count(r) from Recipe r")
     Page<Recipe> findPopularSince(@Param("since") LocalDateTime since, Pageable pageable);
+
+    @EntityGraph(attributePaths = {"author", "mealType", "dishType", "dietType", "allergens"})
+    Optional<Recipe> findDetailedById(Long id);
+
+    @EntityGraph(attributePaths = {"author", "mealType", "dishType", "dietType"})
+    Page<Recipe> findByAuthorId(Long authorId, Pageable pageable);
 
     long countByAuthorId(Long authorId);
 }

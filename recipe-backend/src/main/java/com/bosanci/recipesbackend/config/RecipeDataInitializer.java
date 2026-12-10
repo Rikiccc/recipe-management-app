@@ -34,6 +34,7 @@ public class RecipeDataInitializer {
     private final AllergenRepository allergenRepository;
     private final PasswordEncoder passwordEncoder;
     private final RecipeImageSeeder recipeImageSeeder;
+    private final RecipeDetailsSeeder recipeDetailsSeeder;
     private final RecipeLocationSeeder recipeLocationSeeder;
 
     @EventListener(ApplicationReadyEvent.class)
@@ -43,6 +44,7 @@ public class RecipeDataInitializer {
             createTestRecipes();
         }
         recipeImageSeeder.assignMissingImages();
+        recipeDetailsSeeder.assignMissingDetails();
         recipeLocationSeeder.assignMissingLocations();
     }
 

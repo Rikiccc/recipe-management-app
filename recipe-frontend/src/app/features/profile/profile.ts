@@ -152,6 +152,12 @@ export class Profile {
     });
   }
 
+  onRecipeDeleted(): void {
+    this.profile.update((profile) =>
+      profile ? { ...profile, recipeCount: Math.max(0, profile.recipeCount - 1) } : profile,
+    );
+  }
+
   private applyUser(user: User): void {
     this.auth.updateUser(user);
     this.profile.update((profile) =>
