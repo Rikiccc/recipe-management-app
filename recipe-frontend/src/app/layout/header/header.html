@@ -8,6 +8,7 @@
     @if (ready() && auth.isAdmin()) {
       <a mat-button routerLink="/admin" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Administracija</a>
       <a mat-button routerLink="/admin/users" routerLinkActive="active">Korisnici</a>
+      <a mat-button routerLink="/admin/reports" routerLinkActive="active">Prijave</a>
     }
   </nav>
 
@@ -30,6 +31,7 @@
         @if (auth.isAdmin()) {
           <a mat-menu-item routerLink="/admin"><mat-icon>admin_panel_settings</mat-icon>Administracija</a>
           <a mat-menu-item routerLink="/admin/users"><mat-icon>group</mat-icon>Korisnici</a>
+          <a mat-menu-item routerLink="/admin/reports"><mat-icon>report</mat-icon>Prijave</a>
         }
         <a mat-menu-item routerLink="/profile"><mat-icon>person</mat-icon>Moj profil</a>
         <a mat-menu-item routerLink="/reports"><mat-icon>flag</mat-icon>Moje prijave</a>
@@ -52,6 +54,7 @@
         @if (auth.isAdmin()) {
           <a mat-menu-item routerLink="/admin">Administracija</a>
           <a mat-menu-item routerLink="/admin/users">Korisnici</a>
+          <a mat-menu-item routerLink="/admin/reports">Prijave</a>
         }
         <a mat-menu-item routerLink="/profile">Moj profil</a>
         <a mat-menu-item routerLink="/reports">Moje prijave</a>
