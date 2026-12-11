@@ -52,4 +52,11 @@ public class ContentReport {
 
     @Column(name = "resolved_at")
     private LocalDateTime resolvedAt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "resolved_by_id")
+    private User resolvedBy;
+
+    @Column(name = "content_removed", nullable = false, columnDefinition = "boolean default false")
+    private boolean contentRemoved = false;
 }

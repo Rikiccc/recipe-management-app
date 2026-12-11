@@ -1,0 +1,120 @@
+<h2 mat-dialog-title>Prijava #{{ reportId }}</h2>
+
+<mat-dialog-content class="content">
+  @if (loading()) {
+    <div class="center" role="status"><mat-spinner diameter="36"></mat-spinner></div>
+  } @else if (error(); as message) {
+    <p class="error" role="alert"><mat-icon>error_outline</mat-icon>{{ message }}</p>
+  } @else if (detail(); as d) {
+    <section class="meta">
+      <span [class]="'status ' + d.report.status.toLowerCase()">{{ statusLabel(d.report.status) }}</span>
+      <span>
+        Prijavio <strong>{{ d.report.reporterUsername }}</strong>,
+        {{ d.report.createdAt | date: 'dd.MM.yyyy. HH:mm' }}
+      </span>
+    </section>
+
+    <section class="block">
+      <h3>Razlog prijave</h3>
+      <p class="reason">{{ d.report.reason }}</p>
+    </section>
+
+    <section class="block">
+      <h3>Prijavljeni sadržaj · {{ targetLabel(d.report.targetType) }}</h3>
+      @if (d.content.available) {
+        <div class="preview">
+          @if (d.content.imageUrl) {
+            <img [src]="d.content.imageUrl" [alt]="d.content.title" />
+          } @else {
+            <div class="placeholder" aria-hidden="true"><mat-icon>restaurant</mat-icon></div>
+          }
+          <div class="preview-text">
+            <strong>{{ d.content.title }}</strong>
+            <span class="author">Autor: {{ d.content.authorUsername }}</span>
+            @if (d.content.description) {
+              <p>{{ d.content.description }}</p>
+            }
+            @if (d.content.link) {
+              <a mat-button [routerLink]="d.content.link" target="_blank">
+                <mat-icon>open_in_new</mat-icon>
+                Otvori sadržaj
+              </a>
+            }
+          </div>
+        </div>
+      } @else {
+        <p class="unavailable">
+          <mat-icon>visibility_off</mat-icon>
+          „{{ d.content.title }}“ više nije dostupan. Možda ga je autor obrisao ili je već uklonjen.
+        </p>
+      }
+      @if (d.report.status === 'NEW' && d.openReportsForContent > 1) {
+        <p class="hint">
+          <mat-icon>info</mat-icon>
+          Ovaj sadržaj ima {{ d.openReportsForContent }} otvorene prijave. Ako uklonite sadržaj, sve se
+          zatvaraju kao prihvaćene.
+        </p>
+      }
+    </section>
+
+    @if (d.report.status !== 'NEW') {
+      <section class="block">
+        <h3>Odluka</h3>
+        <p>
+          {{ statusLabel(d.report.status) }}
+          @if (d.report.resolvedAt) {
+            {{ d.report.resolvedAt | date: 'dd.MM.yyyy. HH:mm' }}
+          }
+          @if (d.report.resolvedByUsername) {
+            · administrator {{ d.report.resolvedByUsername }}
+          }
+        </p>
+        @if (d.report.contentRemoved) {
+          <p>Sadržaj je uklonjen.</p>
+        }
+        @if (d.report.rejectionReason) {
+          <p class="reason">Razlog odbijanja: {{ d.report.rejectionReason }}</p>
+        }
+      </section>
+    } @else if (mode() === 'reject') {
+      <section class="block">
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-label>Razlog odbijanja</mat-label>
+          <textarea
+            matInput
+            rows="3"
+            [formControl]="rejectReason"
+            placeholder="Objasnite korisniku zašto prijava nije prihvaćena..."
+          ></textarea>
+          <mat-hint align="end">{{ rejectReason.value.length }} / 500</mat-hint>
+          @if (rejectReason.hasError('required')) {
+            <mat-error>Razlog odbijanja je obavezan.</mat-error>
+          } @else if (rejectReason.hasError('minlength')) {
+            <mat-error>Razlog mora imati najmanje 5 karaktera.</mat-error>
+          }
+        </mat-form-field>
+      </section>
+    } @else if (d.content.available) {
+      <section class="block">
+        <mat-checkbox [formControl]="removeContent">Ukloni prijavljeni sadržaj pri prihvatanju</mat-checkbox>
+      </section>
+    }
+  }
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  @if (detail()?.report?.status === 'NEW') {
+    @if (mode() === 'reject') {
+      <button mat-button type="button" [disabled]="saving()" (click)="cancelReject()">Nazad</button>
+      <button mat-flat-button type="button" class="danger" [disabled]="saving()" (click)="reject()">
+        Odbij prijavu
+      </button>
+    } @else {
+      <button mat-button type="button" (click)="dialogRef.close(false)">Zatvori</button>
+      <button mat-stroked-button type="button" [disabled]="saving()" (click)="startReject()">Odbij</button>
+      <button mat-flat-button type="button" [disabled]="saving()" (click)="accept()">Prihvati</button>
+    }
+  } @else {
+    <button mat-button type="button" (click)="dialogRef.close(false)">Zatvori</button>
+  }
+</mat-dialog-actions>

@@ -168,6 +168,14 @@ public class RecipeService {
         recipeRepository.delete(recipe);
     }
 
+    @Transactional
+    public void deleteByAdmin(Long recipeId) {
+        Recipe recipe = recipeRepository.findById(recipeId)
+                .orElseThrow(() -> new ResourceNotFoundException("Recept", recipeId));
+        ratingRepository.deleteByRecipeId(recipeId);
+        recipeRepository.delete(recipe);
+    }
+
     private String buildOriginLabel(Recipe recipe) {
         List<String> parts = new ArrayList<>();
         if (recipe.getOriginCity() != null && !recipe.getOriginCity().isBlank()) {
