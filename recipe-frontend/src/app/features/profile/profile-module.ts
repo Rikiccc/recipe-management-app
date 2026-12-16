@@ -14,10 +14,11 @@ import { ProfileRoutingModule } from './profile-routing-module';
 import { Profile } from './profile';
 import { ChangePassword } from './change-password/change-password';
 import { ProfileRecipes } from './profile-recipes/profile-recipes';
+import { ProfileFavorites } from './profile-favorites/profile-favorites';
 import { SharedModule } from '../../shared/shared-module';
 
 @NgModule({
-  declarations: [Profile, ChangePassword, ProfileRecipes],
+  declarations: [Profile, ChangePassword, ProfileRecipes, ProfileFavorites],
   imports: [
     CommonModule,
     ReactiveFormsModule,

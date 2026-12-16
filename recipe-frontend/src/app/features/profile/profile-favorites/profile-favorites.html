@@ -1,0 +1,49 @@
+<section class="favorites" aria-labelledby="profile-favorites-title">
+  <header class="bar">
+    <h2 id="profile-favorites-title">Omiljeni recepti</h2>
+    <p class="private"><mat-icon>lock</mat-icon>Vidljivo samo vama</p>
+  </header>
+
+  @if (loading() && !recipes().length) {
+    <div class="center" role="status">
+      <mat-spinner diameter="40"></mat-spinner>
+    </div>
+  } @else if (error(); as message) {
+    <div class="notice error" role="alert">
+      <mat-icon>cloud_off</mat-icon>
+      <div>
+        <p>{{ message }}</p>
+        <button mat-stroked-button type="button" (click)="reload()">
+          <mat-icon>refresh</mat-icon>
+          Pokušaj ponovo
+        </button>
+      </div>
+    </div>
+  } @else if (loaded() && !recipes().length) {
+    <p class="empty">
+      Još nemate omiljenih recepata. Kliknite na srce na stranici recepta da ga sačuvate ovde.
+    </p>
+  } @else {
+    <div class="grid" [class.dimmed]="loading()">
+      @for (recipe of recipes(); track recipe.id) {
+        <app-recipe-card [recipe]="recipe">
+          <div recipeActions class="card-actions">
+            <app-favorite-button
+              [recipeId]="recipe.id"
+              [recipeName]="recipe.name"
+              (changed)="onFavoriteChanged($event)"
+            />
+          </div>
+        </app-recipe-card>
+      }
+    </div>
+    <mat-paginator
+      [length]="total()"
+      [pageIndex]="page()"
+      [pageSize]="size()"
+      [pageSizeOptions]="pageSizeOptions"
+      (page)="onPage($event)"
+      aria-label="Izbor stranice omiljenih recepata"
+    ></mat-paginator>
+  }
+</section>
