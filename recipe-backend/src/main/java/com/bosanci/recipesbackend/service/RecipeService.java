@@ -12,10 +12,12 @@ import com.bosanci.recipesbackend.exception.BadRequestException;
 import com.bosanci.recipesbackend.exception.ForbiddenException;
 import com.bosanci.recipesbackend.exception.ResourceNotFoundException;
 import com.bosanci.recipesbackend.model.Allergen;
+import com.bosanci.recipesbackend.model.FavoriteRecipe;
 import com.bosanci.recipesbackend.model.Recipe;
 import com.bosanci.recipesbackend.model.RecipeIngredient;
 import com.bosanci.recipesbackend.model.RecipeSort;
 import com.bosanci.recipesbackend.model.User;
+import com.bosanci.recipesbackend.repository.FavoriteRecipeRepository;
 import com.bosanci.recipesbackend.repository.RatingRepository;
 import com.bosanci.recipesbackend.repository.RatingRepository.RatingSummary;
 import com.bosanci.recipesbackend.repository.RecipeRepository;
@@ -27,8 +29,6 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
-import com.bosanci.recipesbackend.model.FavoriteRecipe;
-import com.bosanci.recipesbackend.repository.FavoriteRecipeRepository;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
@@ -193,8 +193,8 @@ public class RecipeService {
             throw new ForbiddenException("Možete obrisati samo svoje recepte.");
         }
         ratingRepository.deleteByRecipeId(recipeId);
-        recipeRepository.delete(recipe);
         favoriteRepository.deleteByRecipeId(recipeId);
+        recipeRepository.delete(recipe);
     }
 
     @Transactional
@@ -202,8 +202,8 @@ public class RecipeService {
         Recipe recipe = recipeRepository.findById(recipeId)
                 .orElseThrow(() -> new ResourceNotFoundException("Recept", recipeId));
         ratingRepository.deleteByRecipeId(recipeId);
-        recipeRepository.delete(recipe);
         favoriteRepository.deleteByRecipeId(recipeId);
+        recipeRepository.delete(recipe);
     }
 
     private String buildOriginLabel(Recipe recipe) {
