@@ -27,6 +27,8 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import com.bosanci.recipesbackend.model.FavoriteRecipe;
+import com.bosanci.recipesbackend.repository.FavoriteRecipeRepository;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
@@ -48,6 +50,7 @@ public class RecipeService {
 
     private final RecipeRepository recipeRepository;
     private final RatingRepository ratingRepository;
+    private final FavoriteRecipeRepository favoriteRepository;
     private final UserRepository userRepository;
     private final GeocodingService geocodingService;
     private final AppProperties properties;
@@ -172,6 +175,15 @@ public class RecipeService {
         return toPageResponse(recipeRepository.findByAuthorId(authorId, request));
     }
 
+    /** Favorite recipes of one user, most recently added first. */
+    public PageResponse<RecipeSummaryDto> getFavorites(Long userId, int page, int size) {
+        PageRequest request = pageRequest(page, size,
+                Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id")));
+        Page<FavoriteRecipe> favorites = favoriteRepository.findByUserId(userId, request);
+        return PageResponse.of(favorites,
+                items -> toSummaries(items.stream().map(FavoriteRecipe::getRecipe).toList()));
+    }
+
     /** Deletes a recipe. Only its author may do it; after that the recipe cannot be opened any more. */
     @Transactional
     public void delete(Long recipeId, Long userId) {
@@ -182,6 +194,7 @@ public class RecipeService {
         }
         ratingRepository.deleteByRecipeId(recipeId);
         recipeRepository.delete(recipe);
+        favoriteRepository.deleteByRecipeId(recipeId);
     }
 
     @Transactional
@@ -190,6 +203,7 @@ public class RecipeService {
                 .orElseThrow(() -> new ResourceNotFoundException("Recept", recipeId));
         ratingRepository.deleteByRecipeId(recipeId);
         recipeRepository.delete(recipe);
+        favoriteRepository.deleteByRecipeId(recipeId);
     }
 
     private String buildOriginLabel(Recipe recipe) {
