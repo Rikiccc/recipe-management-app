@@ -459,18 +459,17 @@ export class Map implements OnInit, AfterViewInit, OnDestroy {
     const bounds = L.latLngBounds(
       cluster.recipes.map((r) => [r.latitude, r.longitude] as Leaflet.LatLngExpression)
     );
+    const center = bounds.getCenter();
 
     if (bounds.getNorthEast().equals(bounds.getSouthWest())) {
       const targetZoom = Math.max(this.detailZoomThreshold, this.currentZoom + 3);
-      this.mapInstance.flyTo([cluster.latitude, cluster.longitude], targetZoom, { duration: 0.8 });
+      this.mapInstance.flyTo(center, targetZoom, { duration: 0.8 });
       return;
     }
 
-    const nextMinZoom = Math.min(this.detailZoomThreshold, this.currentZoom + 2);
-    this.mapInstance.fitBounds(bounds, { padding: [60, 60], maxZoom: 11 });
-    if (this.mapInstance.getZoom() < nextMinZoom) {
-      this.mapInstance.setZoom(nextMinZoom);
-    }
+    const boundsZoom = this.mapInstance.getBoundsZoom(bounds, false, L.point(70, 70));
+    const targetZoom = Math.min(11, Math.max(boundsZoom, this.currentZoom + 2));
+    this.mapInstance.flyTo(center, targetZoom, { duration: 0.8 });
   }
 
   private pluralizeRecipes(count: number): string {
