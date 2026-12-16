@@ -6,6 +6,7 @@ import com.bosanci.recipesbackend.dto.UpdateProfileRequest;
 import com.bosanci.recipesbackend.dto.UserDto;
 import com.bosanci.recipesbackend.dto.UserProfileDto;
 import com.bosanci.recipesbackend.security.AuthenticatedUser;
+import com.bosanci.recipesbackend.service.FavoriteService;
 import com.bosanci.recipesbackend.service.RecipeService;
 import com.bosanci.recipesbackend.service.UserService;
 import jakarta.validation.Valid;
@@ -15,6 +16,8 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("/api/users")
 @RequiredArgsConstructor
@@ -22,6 +25,7 @@ public class UserController {
 
     private final UserService userService;
     private final RecipeService recipeService;
+    private final FavoriteService favoriteService;
 
     @GetMapping("/{id}/profile")
     public UserProfileDto getProfile(@PathVariable Long id) {
@@ -33,6 +37,19 @@ public class UserController {
                                                      @RequestParam(defaultValue = "0") int page,
                                                      @RequestParam(defaultValue = "12") int size) {
         return recipeService.getByAuthor(id, page, size);
+    }
+
+    /** Private collection: only the logged-in user can see their own favorites (not public in SecurityConfig). */
+    @GetMapping("/me/favorites")
+    public PageResponse<RecipeSummaryDto> getFavorites(@AuthenticationPrincipal AuthenticatedUser user,
+                                                       @RequestParam(defaultValue = "0") int page,
+                                                       @RequestParam(defaultValue = "12") int size) {
+        return recipeService.getFavorites(user.id(), page, size);
+    }
+
+    @GetMapping("/me/favorites/ids")
+    public List<Long> getFavoriteIds(@AuthenticationPrincipal AuthenticatedUser user) {
+        return favoriteService.getFavoriteRecipeIds(user.id());
     }
 
     @PutMapping("/me/profile")

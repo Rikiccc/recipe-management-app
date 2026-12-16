@@ -55,7 +55,8 @@ public class SecurityConfig {
                         .authenticated()
                         .requestMatchers("/api/auth/**").permitAll()
 
-                        // public read-only data
+                        // public read-only data (favorites under /api/users/me/** and PUT/DELETE
+                        // /api/recipes/*/favorite are intentionally not listed: they need a logged-in user)
                         .requestMatchers("/api/health").permitAll()
                         .requestMatchers(HttpMethod.GET,
                                 "/api/recipes/**",

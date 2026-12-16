@@ -8,6 +8,7 @@ import com.bosanci.recipesbackend.dto.RecipeSummaryDto;
 import com.bosanci.recipesbackend.model.RecipeSort;
 import com.bosanci.recipesbackend.security.AuthenticatedUser;
 import com.bosanci.recipesbackend.service.GeocodingService.Coordinates;
+import com.bosanci.recipesbackend.service.FavoriteService;
 import com.bosanci.recipesbackend.service.RecipeService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -15,6 +16,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -27,6 +29,7 @@ import java.util.List;
 public class RecipeController {
 
     private final RecipeService recipeService;
+    private final FavoriteService favoriteService;
 
     @GetMapping("/newest")
     public PageResponse<RecipeSummaryDto> getNewest(@RequestParam(defaultValue = "0") int page,
@@ -70,6 +73,20 @@ public class RecipeController {
     @GetMapping("/{id}")
     public RecipeDetailDto getById(@PathVariable Long id) {
         return recipeService.getById(id);
+    }
+
+    /** Marks the recipe as a favorite of the logged-in user. */
+    @PutMapping("/{id}/favorite")
+    public ResponseEntity<Void> addFavorite(@PathVariable Long id, @AuthenticationPrincipal AuthenticatedUser user) {
+        favoriteService.add(user.id(), id);
+        return ResponseEntity.noContent().build();
+    }
+
+    /** Removes the recipe from favorites of the logged-in user. */
+    @DeleteMapping("/{id}/favorite")
+    public ResponseEntity<Void> removeFavorite(@PathVariable Long id, @AuthenticationPrincipal AuthenticatedUser user) {
+        favoriteService.remove(user.id(), id);
+        return ResponseEntity.noContent().build();
     }
 
     @DeleteMapping("/{id}")
