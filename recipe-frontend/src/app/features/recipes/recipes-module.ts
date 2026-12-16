@@ -10,6 +10,7 @@ import { RecipesRoutingModule } from './recipes-routing-module';
 import { RecipeDetails } from './recipe-details/recipe-details';
 import { RecipeIngredients } from './recipe-ingredients/recipe-ingredients';
 import { RecipeSteps } from './recipe-steps/recipe-steps';
+import { SharedModule } from '../../shared/shared-module';
 
 @NgModule({
   declarations: [RecipeDetails, RecipeIngredients, RecipeSteps],
@@ -17,6 +18,7 @@ import { RecipeSteps } from './recipe-steps/recipe-steps';
     CommonModule,
     RouterModule,
     RecipesRoutingModule,
+    SharedModule,
     MatButtonModule,
     MatChipsModule,
     MatIconModule,

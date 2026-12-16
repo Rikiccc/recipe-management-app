@@ -10,13 +10,15 @@ import { MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
+import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { RecipeCard } from './components/recipe-card/recipe-card';
+import { FavoriteButton } from './components/favorite-button/favorite-button';
 import { ConfirmDialog } from './components/confirm-dialog/confirm-dialog';
 import { ProposeCategoryDialog } from './components/propose-category-dialog/propose-category-dialog';
 import { ReportDialog } from './components/report-dialog/report-dialog';
 
 @NgModule({
-  declarations: [RecipeCard, ConfirmDialog, ProposeCategoryDialog, ReportDialog],
+  declarations: [RecipeCard, FavoriteButton, ConfirmDialog, ProposeCategoryDialog, ReportDialog],
   imports: [
     CommonModule,
     RouterModule,
@@ -28,8 +30,9 @@ import { ReportDialog } from './components/report-dialog/report-dialog';
     MatDialogModule,
     MatFormFieldModule,
     MatInputModule,
-    MatSelectModule
+    MatSelectModule,
+    MatSnackBarModule
   ],
-  exports: [RecipeCard, ConfirmDialog, ProposeCategoryDialog, ReportDialog]
+  exports: [RecipeCard, FavoriteButton, ConfirmDialog, ProposeCategoryDialog, ReportDialog]
 })
 export class SharedModule {}
