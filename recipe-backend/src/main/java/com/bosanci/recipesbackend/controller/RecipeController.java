@@ -3,7 +3,9 @@ package com.bosanci.recipesbackend.controller;
 import com.bosanci.recipesbackend.dto.PageResponse;
 import com.bosanci.recipesbackend.dto.RecipeDetailDto;
 import com.bosanci.recipesbackend.dto.RecipeMapItemDto;
+import com.bosanci.recipesbackend.dto.RecipeSearchCriteria;
 import com.bosanci.recipesbackend.dto.RecipeSummaryDto;
+import com.bosanci.recipesbackend.model.RecipeSort;
 import com.bosanci.recipesbackend.security.AuthenticatedUser;
 import com.bosanci.recipesbackend.service.GeocodingService.Coordinates;
 import com.bosanci.recipesbackend.service.RecipeService;
@@ -36,6 +38,23 @@ public class RecipeController {
     public PageResponse<RecipeSummaryDto> getPopular(@RequestParam(defaultValue = "0") int page,
                                                      @RequestParam(defaultValue = "12") int size) {
         return recipeService.getPopular(page, size);
+    }
+
+    @GetMapping("/search")
+    public PageResponse<RecipeSummaryDto> search(@RequestParam(required = false) String query,
+                                                 @RequestParam(required = false) List<Long> mealTypeIds,
+                                                 @RequestParam(required = false) List<Long> dishTypeIds,
+                                                 @RequestParam(required = false) List<Long> dietTypeIds,
+                                                 @RequestParam(required = false) List<String> preparationMethods,
+                                                 @RequestParam(required = false) List<Long> excludedAllergenIds,
+                                                 @RequestParam(required = false) Integer minTime,
+                                                 @RequestParam(required = false) Integer maxTime,
+                                                 @RequestParam(defaultValue = "NEWEST") RecipeSort sort,
+                                                 @RequestParam(defaultValue = "0") int page,
+                                                 @RequestParam(defaultValue = "12") int size) {
+        RecipeSearchCriteria criteria = new RecipeSearchCriteria(query, mealTypeIds, dishTypeIds, dietTypeIds,
+                preparationMethods, excludedAllergenIds, minTime, maxTime);
+        return recipeService.search(criteria, sort, page, size);
     }
 
     @GetMapping("/map")

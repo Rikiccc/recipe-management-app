@@ -6,6 +6,7 @@ import com.bosanci.recipesbackend.dto.PreparationStepDto;
 import com.bosanci.recipesbackend.dto.RecipeDetailDto;
 import com.bosanci.recipesbackend.dto.RecipeIngredientDto;
 import com.bosanci.recipesbackend.dto.RecipeMapItemDto;
+import com.bosanci.recipesbackend.dto.RecipeSearchCriteria;
 import com.bosanci.recipesbackend.dto.RecipeSummaryDto;
 import com.bosanci.recipesbackend.exception.BadRequestException;
 import com.bosanci.recipesbackend.exception.ForbiddenException;
@@ -13,10 +14,12 @@ import com.bosanci.recipesbackend.exception.ResourceNotFoundException;
 import com.bosanci.recipesbackend.model.Allergen;
 import com.bosanci.recipesbackend.model.Recipe;
 import com.bosanci.recipesbackend.model.RecipeIngredient;
+import com.bosanci.recipesbackend.model.RecipeSort;
 import com.bosanci.recipesbackend.model.User;
 import com.bosanci.recipesbackend.repository.RatingRepository;
 import com.bosanci.recipesbackend.repository.RatingRepository.RatingSummary;
 import com.bosanci.recipesbackend.repository.RecipeRepository;
+import com.bosanci.recipesbackend.repository.RecipeSpecifications;
 import com.bosanci.recipesbackend.repository.UserRepository;
 import com.bosanci.recipesbackend.service.GeocodingService.Coordinates;
 import lombok.RequiredArgsConstructor;
@@ -58,6 +61,19 @@ public class RecipeService {
     public PageResponse<RecipeSummaryDto> getPopular(int page, int size) {
         LocalDateTime since = LocalDateTime.now().minusDays(POPULARITY_PERIOD_DAYS);
         return toPageResponse(recipeRepository.findPopularSince(since, pageRequest(page, size, Sort.unsorted())));
+    }
+
+    public PageResponse<RecipeSummaryDto> search(RecipeSearchCriteria criteria, RecipeSort sort, int page, int size) {
+        if ((criteria.minTime() != null && criteria.minTime() < 0)
+                || (criteria.maxTime() != null && criteria.maxTime() < 0)) {
+            throw new BadRequestException("Vreme pripreme ne može biti negativno.");
+        }
+        if (criteria.minTime() != null && criteria.maxTime() != null && criteria.minTime() > criteria.maxTime()) {
+            throw new BadRequestException("Minimalno vreme pripreme ne može biti veće od maksimalnog.");
+        }
+        RecipeSort order = sort == null ? RecipeSort.NEWEST : sort;
+        PageRequest request = pageRequest(page, size, order.sort());
+        return toPageResponse(recipeRepository.findAll(RecipeSpecifications.matching(criteria), request));
     }
 
     public List<RecipeMapItemDto> getRecipesForMap(String mode) {
