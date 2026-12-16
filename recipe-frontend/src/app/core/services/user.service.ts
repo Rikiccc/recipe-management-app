@@ -19,6 +19,17 @@ export class UserService {
     return this.http.get<Page<RecipeSummary>>(`${this.baseUrl}/${userId}/recipes`, { params });
   }
 
+  /** Private collection of the logged-in user: favorite recipes, most recently added first. */
+  getFavorites(page = 0, size = 12): Observable<Page<RecipeSummary>> {
+    const params = new HttpParams().set('page', page).set('size', size);
+    return this.http.get<Page<RecipeSummary>>(`${this.baseUrl}/me/favorites`, { params });
+  }
+
+  /** Ids of all favorite recipes of the logged-in user. */
+  getFavoriteIds(): Observable<number[]> {
+    return this.http.get<number[]>(`${this.baseUrl}/me/favorites/ids`);
+  }
+
   updateProfile(request: UpdateProfileRequest): Observable<User> {
     return this.http.put<User>(`${this.baseUrl}/me/profile`, request);
   }
