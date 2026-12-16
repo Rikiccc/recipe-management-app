@@ -41,6 +41,11 @@
   min-width: 280px;
 }
 
+.search-suffix-actions {
+  display: flex;
+  align-items: center;
+}
+
 .location-option {
   display: flex;
   justify-content: space-between;
@@ -85,7 +90,79 @@
   justify-content: center;
 }
 
-:host ::ng-deep .recipe-map-pin-wrapper {
+.map-zoom-status {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 800;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+  font-size: 12px;
+  font-weight: 500;
+  color: #3a2618;
+
+  mat-icon {
+    font-size: 16px;
+    width: 16px;
+    height: 16px;
+    color: #8b4513;
+  }
+}
+
+.map-cluster-legend {
+  position: absolute;
+  bottom: 24px;
+  left: 12px;
+  z-index: 800;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+  font-size: 12px;
+  color: #333;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.legend-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  display: inline-block;
+  border: 1.5px solid #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+
+  &.dot-single {
+    background: #8b4513;
+  }
+
+  &.dot-small {
+    background: #d97706;
+  }
+
+  &.dot-medium {
+    background: #c2410c;
+  }
+
+  &.dot-large {
+    background: #881337;
+  }
+}
+
+:host ::ng-deep .recipe-map-pin-wrapper,
+:host ::ng-deep .recipe-cluster-wrapper {
   background: transparent;
   border: none;
 }
@@ -98,6 +175,55 @@
   border: 2px solid #ffffff;
   box-shadow: 0 2px 5px rgba(0, 0, 0, 0.35);
   transform: rotate(-45deg);
+  transition: transform 0.15s ease, background 0.15s ease;
+
+  &.is-highlighted {
+    background: #d97706;
+    transform: rotate(-45deg) scale(1.22);
+  }
+}
+
+:host ::ng-deep .recipe-cluster-badge {
+  border-radius: 50%;
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 3px solid #ffffff;
+  font-weight: 700;
+  line-height: 1.05;
+  cursor: pointer;
+  transition: transform 0.15s ease;
+
+  &:hover {
+    transform: scale(1.08);
+  }
+
+  .cluster-count {
+    font-size: 14px;
+  }
+
+  .cluster-word {
+    font-size: 9px;
+    font-weight: 500;
+    opacity: 0.92;
+  }
+
+  &.cluster-small {
+    background: #d97706;
+    box-shadow: 0 0 0 4px rgba(217, 119, 6, 0.28), 0 3px 8px rgba(0, 0, 0, 0.3);
+  }
+
+  &.cluster-medium {
+    background: #c2410c;
+    box-shadow: 0 0 0 5px rgba(194, 65, 12, 0.32), 0 4px 10px rgba(0, 0, 0, 0.35);
+  }
+
+  &.cluster-large {
+    background: #881337;
+    box-shadow: 0 0 0 7px rgba(136, 19, 55, 0.34), 0 4px 12px rgba(0, 0, 0, 0.4);
+  }
 }
 
 :host ::ng-deep .leaflet-popup-content {
@@ -108,6 +234,12 @@
 :host ::ng-deep .recipe-popup-card {
   overflow: hidden;
   border-radius: 10px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+
+  &:hover {
+    background: #faf6f2;
+  }
 }
 
 :host ::ng-deep .recipe-popup-image {
@@ -184,13 +316,4 @@
   text-decoration: none;
   font-size: 12px;
   font-weight: 600;
-
-  &:hover {
-    background: #6f360e;
-  }
-}
-
-.search-suffix-actions {
-  display: flex;
-  align-items: center;
 }

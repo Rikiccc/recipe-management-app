@@ -19,9 +19,11 @@ import {
   MapCoordinates,
   MapDisplayMode,
   MapLocationSuggestion,
+  MapRecipeCluster,
   RecipeMapItem,
 } from './models/recipe-map.model';
 import { RecipeMapService } from './services/recipe-map.service';
+import { DETAIL_ZOOM_THRESHOLD, clusterRecipesByZoom } from './utils/map-cluster.util';
 
 @Component({
   selector: 'app-map',
@@ -38,8 +40,14 @@ export class Map implements OnInit, AfterViewInit, OnDestroy {
 
   @ViewChild('mapContainer') mapContainer?: ElementRef<HTMLDivElement>;
 
+  readonly detailZoomThreshold = DETAIL_ZOOM_THRESHOLD;
+
   mode: MapDisplayMode = 'ORIGIN';
   recipes: RecipeMapItem[] = [];
+  visibleZoomedRecipes: RecipeMapItem[] = [];
+  highlightedRecipeId: number | null = null;
+  currentZoom = 5;
+
   locationSuggestions: MapLocationSuggestion[] = [];
   filteredSuggestions: MapLocationSuggestion[] = [];
   locationSearchControl = new FormControl<string | MapLocationSuggestion>('', {
@@ -54,6 +62,10 @@ export class Map implements OnInit, AfterViewInit, OnDestroy {
   private mapInstance: Leaflet.Map | null = null;
   private markersLayer: Leaflet.LayerGroup | null = null;
   private searchSub?: Subscription;
+
+  get isDetailedZoom(): boolean {
+    return this.currentZoom >= this.detailZoomThreshold;
+  }
 
   ngOnInit(): void {
     this.searchSub = this.locationSearchControl.valueChanges.subscribe(
@@ -142,6 +154,27 @@ export class Map implements OnInit, AfterViewInit, OnDestroy {
     this.fitAllMarkers();
   }
 
+  openRecipe(recipeId: number): void {
+    void this.router.navigate(['/recipes', recipeId]);
+  }
+
+  onHighlightRecipe(recipeId: number | null): void {
+    if (this.highlightedRecipeId === recipeId) {
+      return;
+    }
+    this.highlightedRecipeId = recipeId;
+    if (this.isDetailedZoom) {
+      this.renderMarkers();
+    }
+  }
+
+  formatOrigin(recipe: RecipeMapItem): string {
+    const parts = [recipe.originCity, recipe.originRegion, recipe.originCountry].filter(
+      (part): part is string => Boolean(part && part.trim())
+    );
+    return parts.length > 0 ? parts.join(', ') : 'Nije navedeno';
+  }
+
   private async initMap(): Promise<void> {
     if (!this.mapContainer) {
       return;
@@ -155,22 +188,42 @@ export class Map implements OnInit, AfterViewInit, OnDestroy {
       center: [44.2, 18.5],
       zoom: 5,
     });
+    this.currentZoom = this.mapInstance.getZoom();
 
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 18,
       attribution: '&copy; OpenStreetMap saradnici',
     }).addTo(this.mapInstance);
 
+    this.mapInstance.on('zoomend', () => {
+      this.ngZone.run(() => {
+        if (!this.mapInstance) {
+          return;
+        }
+        this.currentZoom = this.mapInstance.getZoom();
+        this.renderMarkers();
+        this.updateVisibleZoomedRecipes();
+        this.cdr.markForCheck();
+      });
+    });
+
+    this.mapInstance.on('moveend', () => {
+      this.ngZone.run(() => {
+        this.updateVisibleZoomedRecipes();
+        this.cdr.markForCheck();
+      });
+    });
+
     this.mapInstance.on('popupopen', (event: Leaflet.PopupEvent) => {
       const popupEl = event.popup.getElement();
-      const link = popupEl?.querySelector<HTMLAnchorElement>('.recipe-popup-link');
-      const recipeIdAttr = link?.dataset['recipeId'];
-      if (link && recipeIdAttr) {
+      const card = popupEl?.querySelector<HTMLElement>('.recipe-popup-card');
+      const recipeIdAttr = card?.dataset['recipeId'];
+      if (card && recipeIdAttr) {
         const recipeId = Number(recipeIdAttr);
-        link.addEventListener('click', (clickEvent: MouseEvent) => {
+        card.addEventListener('click', (clickEvent: MouseEvent) => {
           clickEvent.preventDefault();
           this.ngZone.run(() => {
-            void this.router.navigate(['/recipes', recipeId]);
+            this.openRecipe(recipeId);
           });
         });
       }
@@ -190,7 +243,9 @@ export class Map implements OnInit, AfterViewInit, OnDestroy {
         this.recipes = items;
         this.loading = false;
         this.buildLocationSuggestions();
+        this.fitAllMarkers();
         this.renderMarkers();
+        this.updateVisibleZoomedRecipes();
         this.cdr.markForCheck();
       },
       error: (err: { error?: { message?: string } }) => {
@@ -229,9 +284,9 @@ export class Map implements OnInit, AfterViewInit, OnDestroy {
     for (const recipe of this.recipes) {
       if (this.mode === 'ORIGIN') {
         addPoint(recipe.originCountry, 'Država', recipe.latitude, recipe.longitude, 6);
-        addPoint(recipe.originRegion, 'Region', recipe.latitude, recipe.longitude, 8);
+        addPoint(recipe.originRegion, 'Region', recipe.latitude, recipe.longitude, 9);
       } else {
-        addPoint(recipe.authorRegion, 'Region', recipe.latitude, recipe.longitude, 7);
+        addPoint(recipe.authorRegion, 'Region', recipe.latitude, recipe.longitude, 9);
       }
     }
 
@@ -274,12 +329,24 @@ export class Map implements OnInit, AfterViewInit, OnDestroy {
       return;
     }
     const bounds: Leaflet.LatLngExpression[] = this.recipes.map((r) => [r.latitude, r.longitude]);
-    this.mapInstance.fitBounds(L.latLngBounds(bounds), { padding: [45, 45], maxZoom: 7 });
+    this.mapInstance.fitBounds(L.latLngBounds(bounds), { padding: [45, 45], maxZoom: 6 });
+  }
+
+  private updateVisibleZoomedRecipes(): void {
+    if (!this.mapInstance || !this.isDetailedZoom) {
+      this.visibleZoomedRecipes = [];
+      return;
+    }
+    const bounds = this.mapInstance.getBounds();
+    this.visibleZoomedRecipes = this.recipes.filter((recipe) =>
+      bounds.contains([recipe.latitude, recipe.longitude])
+    );
   }
 
   private renderMarkers(): void {
     const L = this.leafletLib;
-    if (!L || !this.mapInstance || !this.markersLayer) {
+    const map = this.mapInstance;
+    if (!L || !map || !this.markersLayer) {
       return;
     }
 
@@ -288,32 +355,134 @@ export class Map implements OnInit, AfterViewInit, OnDestroy {
       return;
     }
 
+    const clusters = clusterRecipesByZoom(this.recipes, this.currentZoom, (lat, lon) => {
+      const pt = map.latLngToLayerPoint([lat, lon]);
+      return { x: pt.x, y: pt.y };
+    });
+
+    const coordUsage: Record<string, number> = {};
+
+    for (const cluster of clusters) {
+      if (cluster.tier === 'single') {
+        const recipe = cluster.recipes[0];
+        this.addSingleRecipeMarker(L, recipe, coordUsage);
+      } else {
+        this.addClusterMarker(L, cluster);
+      }
+    }
+  }
+
+  private addSingleRecipeMarker(
+    L: typeof Leaflet,
+    recipe: RecipeMapItem,
+    coordUsage: Record<string, number>
+  ): void {
+    if (!this.markersLayer) {
+      return;
+    }
+
+    const key = `${recipe.latitude.toFixed(4)}:${recipe.longitude.toFixed(4)}`;
+    const count = coordUsage[key] ?? 0;
+    coordUsage[key] = count + 1;
+
+    const angle = count * 1.1;
+    const radius = count === 0 ? 0 : 0.035 * Math.ceil(count / 4);
+    const lat = recipe.latitude + radius * Math.sin(angle);
+    const lon = recipe.longitude + radius * Math.cos(angle);
+
+    const isHighlighted = this.highlightedRecipeId === recipe.id;
     const pinIcon = L.divIcon({
       className: 'recipe-map-pin-wrapper',
-      html: '<div class="recipe-map-pin"></div>',
+      html: `<div class="recipe-map-pin ${isHighlighted ? 'is-highlighted' : ''}"></div>`,
       iconSize: [28, 28],
       iconAnchor: [14, 28],
       popupAnchor: [0, -28],
     });
 
-    const coordUsage: Record<string, number> = {};
+    const marker = L.marker([lat, lon], { icon: pinIcon });
+    marker.bindPopup(this.buildPopupHtml(recipe), { maxWidth: 280, minWidth: 240 });
+    marker.addTo(this.markersLayer);
+  }
 
-    for (const recipe of this.recipes) {
-      const key = `${recipe.latitude.toFixed(4)}:${recipe.longitude.toFixed(4)}`;
-      const count = coordUsage[key] ?? 0;
-      coordUsage[key] = count + 1;
-
-      const angle = count * 1.1;
-      const radius = count === 0 ? 0 : 0.06 * Math.ceil(count / 4);
-      const lat = recipe.latitude + radius * Math.sin(angle);
-      const lon = recipe.longitude + radius * Math.cos(angle);
-
-      const marker = L.marker([lat, lon], { icon: pinIcon });
-      marker.bindPopup(this.buildPopupHtml(recipe), { maxWidth: 280, minWidth: 240 });
-      marker.addTo(this.markersLayer);
+  private addClusterMarker(L: typeof Leaflet, cluster: MapRecipeCluster): void {
+    if (!this.markersLayer || !this.mapInstance) {
+      return;
     }
 
-    this.fitAllMarkers();
+    const count = cluster.recipes.length;
+    const sizeByTier: Record<MapRecipeCluster['tier'], number> = {
+      single: 28,
+      small: 40,
+      medium: 48,
+      large: 56,
+    };
+    const size = sizeByTier[cluster.tier];
+    const word = this.pluralizeRecipes(count);
+
+    const clusterIcon = L.divIcon({
+      className: 'recipe-cluster-wrapper',
+      html: `
+        <div class="recipe-cluster-badge cluster-${cluster.tier}" style="width:${size}px;height:${size}px;">
+          <span class="cluster-count">${count}</span>
+          <span class="cluster-word">${word}</span>
+        </div>
+      `,
+      iconSize: [size, size],
+      iconAnchor: [size / 2, size / 2],
+    });
+
+    const marker = L.marker([cluster.latitude, cluster.longitude], { icon: clusterIcon });
+    const sampleNames = cluster.recipes
+      .slice(0, 3)
+      .map((r) => this.escapeHtml(r.name))
+      .join(', ');
+    const moreSuffix = count > 3 ? ` i još ${count - 3}` : '';
+    marker.bindTooltip(
+      `<strong>${count} ${word}</strong><br/>${sampleNames}${moreSuffix}<br/><em>Kliknite za uvećanje</em>`,
+      { direction: 'top', offset: [0, -size / 2] }
+    );
+
+    marker.on('click', () => {
+      this.ngZone.run(() => {
+        this.zoomIntoCluster(L, cluster);
+      });
+    });
+
+    marker.addTo(this.markersLayer);
+  }
+
+  private zoomIntoCluster(L: typeof Leaflet, cluster: MapRecipeCluster): void {
+    if (!this.mapInstance) {
+      return;
+    }
+
+    const bounds = L.latLngBounds(
+      cluster.recipes.map((r) => [r.latitude, r.longitude] as Leaflet.LatLngExpression)
+    );
+
+    if (bounds.getNorthEast().equals(bounds.getSouthWest())) {
+      const targetZoom = Math.max(this.detailZoomThreshold, this.currentZoom + 3);
+      this.mapInstance.flyTo([cluster.latitude, cluster.longitude], targetZoom, { duration: 0.8 });
+      return;
+    }
+
+    const nextMinZoom = Math.min(this.detailZoomThreshold, this.currentZoom + 2);
+    this.mapInstance.fitBounds(bounds, { padding: [60, 60], maxZoom: 11 });
+    if (this.mapInstance.getZoom() < nextMinZoom) {
+      this.mapInstance.setZoom(nextMinZoom);
+    }
+  }
+
+  private pluralizeRecipes(count: number): string {
+    const mod10 = count % 10;
+    const mod100 = count % 100;
+    if (mod10 === 1 && mod100 !== 11) {
+      return 'recept';
+    }
+    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
+      return 'recepta';
+    }
+    return 'recepata';
   }
 
   private buildPopupHtml(recipe: RecipeMapItem): string {
@@ -324,11 +493,7 @@ export class Map implements OnInit, AfterViewInit, OnDestroy {
     const dishTypeHtml = recipe.dishType
       ? `<span class="recipe-popup-badge">${this.escapeHtml(recipe.dishType)}</span>`
       : '';
-
-    const originParts = [recipe.originCity, recipe.originRegion, recipe.originCountry]
-      .filter((part): part is string => Boolean(part && part.trim()))
-      .map((part) => this.escapeHtml(part.trim()));
-    const originText = originParts.length > 0 ? originParts.join(', ') : 'Nije navedeno';
+    const originText = this.escapeHtml(this.formatOrigin(recipe));
 
     const authorRegionHtml =
       this.mode === 'AUTHOR' && recipe.authorRegion
@@ -345,7 +510,7 @@ export class Map implements OnInit, AfterViewInit, OnDestroy {
       : '<div class="recipe-popup-image-placeholder">Nema fotografije</div>';
 
     return `
-      <div class="recipe-popup-card">
+      <div class="recipe-popup-card" data-recipe-id="${recipe.id}" role="button" tabindex="0">
         ${imageHtml}
         <div class="recipe-popup-body">
           ${dishTypeHtml}
@@ -354,8 +519,8 @@ export class Map implements OnInit, AfterViewInit, OnDestroy {
           <div class="recipe-popup-meta"><strong>Poreklo:</strong> ${originText}</div>
           ${authorRegionHtml}
           ${ratingHtml}
-          <a class="recipe-popup-link" href="/recipes/${recipe.id}" data-recipe-id="${recipe.id}">
-            Pogledaj recept →
+          <a class="recipe-popup-link" href="/recipes/${recipe.id}">
+            Otvori recept →
           </a>
         </div>
       </div>

@@ -80,6 +80,36 @@
         <mat-spinner diameter="40"></mat-spinner>
       </div>
     }
+
+    <div class="map-zoom-status">
+      @if (isDetailedZoom) {
+        <mat-icon>zoom_in</mat-icon>
+        <span>Detaljni prikaz aktiviran (uvećanje {{ currentZoom }}x)</span>
+      } @else {
+        <mat-icon>layers</mat-icon>
+        <span>Uvećajte mapu ili kliknite na klaster za detalje recepata</span>
+      }
+    </div>
+
     <div #mapContainer class="leaflet-container-box"></div>
+
+    <div class="map-cluster-legend" aria-label="Legenda klastera">
+      <div class="legend-item">
+        <span class="legend-dot dot-single"></span>
+        <span>1 recept</span>
+      </div>
+      <div class="legend-item">
+        <span class="legend-dot dot-small"></span>
+        <span>2–3</span>
+      </div>
+      <div class="legend-item">
+        <span class="legend-dot dot-medium"></span>
+        <span>4–7</span>
+      </div>
+      <div class="legend-item">
+        <span class="legend-dot dot-large"></span>
+        <span>8+</span>
+      </div>
+    </div>
   </div>
 </section>
