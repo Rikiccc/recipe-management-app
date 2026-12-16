@@ -1,5 +1,7 @@
 export type MapDisplayMode = 'ORIGIN' | 'AUTHOR';
 
+export type ClusterTier = 'single' | 'small' | 'medium' | 'large';
+
 export interface RecipeMapItem {
   id: number;
   name: string;
@@ -16,6 +18,14 @@ export interface RecipeMapItem {
   mainImageUrl: string | null;
   averageRating: number | null;
   ratingCount: number;
+}
+
+export interface MapRecipeCluster {
+  id: string;
+  recipes: RecipeMapItem[];
+  latitude: number;
+  longitude: number;
+  tier: ClusterTier;
 }
 
 export interface MapLocationSuggestion {
