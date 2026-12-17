@@ -24,6 +24,12 @@
       </button>
       <div class="actions">
         <app-favorite-button [recipeId]="r.id" [recipeName]="r.name" />
+        @if (isAuthor()) {
+          <a mat-stroked-button [routerLink]="['/recipes', r.id, 'edit']">
+            <mat-icon>edit</mat-icon>
+            Izmeni recept
+          </a>
+        }
         @if (canReport()) {
           <button mat-stroked-button type="button" class="report" (click)="openReport()">
             <mat-icon>flag</mat-icon>
@@ -64,6 +70,9 @@
             <li><mat-icon>schedule</mat-icon>Vreme pripreme: {{ preparationTime() }}</li>
             <li><mat-icon>group</mat-icon>Porcije: {{ r.servings }}</li>
             <li><mat-icon>event</mat-icon>Objavljeno: {{ r.createdAt | date: 'dd.MM.yyyy.' }}</li>
+            @if (origin(); as place) {
+              <li><mat-icon>place</mat-icon>Poreklo: {{ place }}</li>
+            }
           </ul>
 
           @if (tags().length) {
@@ -91,6 +100,20 @@
         <app-recipe-ingredients [ingredients]="r.ingredients" />
         <app-recipe-steps [steps]="r.steps" />
       </div>
+
+      @if (r.videoUrl) {
+        <p class="video">
+          <mat-icon>smart_display</mat-icon>
+          <a [href]="r.videoUrl" target="_blank" rel="noopener noreferrer">Pogledajte video pripreme</a>
+        </p>
+      }
+
+      @if (r.story) {
+        <section class="story">
+          <h2>Priča o receptu</h2>
+          <p>{{ r.story }}</p>
+        </section>
+      }
     </article>
   }
 </div>
