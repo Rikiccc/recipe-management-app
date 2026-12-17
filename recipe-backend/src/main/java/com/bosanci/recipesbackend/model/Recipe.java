@@ -68,6 +68,12 @@ public class Recipe {
     @Column(name = "main_image_url")
     private String mainImageUrl;
 
+    @Column(length = 4000)
+    private String story;
+
+    @Column(name = "video_url", length = 500)
+    private String videoUrl;
+
     @Column(name = "origin_country", length = 100)
     private String originCountry;
 

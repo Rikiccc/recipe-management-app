@@ -297,7 +297,15 @@ public class RecipeService {
                 summary.ratingCount(),
                 summary.createdAt(),
                 ingredients,
-                steps
+                steps,
+                recipe.getMealType() != null ? recipe.getMealType().getId() : null,
+                recipe.getDishType() != null ? recipe.getDishType().getId() : null,
+                recipe.getDietType() != null ? recipe.getDietType().getId() : null,
+                recipe.getStory(),
+                recipe.getVideoUrl(),
+                recipe.getOriginCountry(),
+                recipe.getOriginRegion(),
+                recipe.getOriginCity()
         );
     }
 

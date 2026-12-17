@@ -20,6 +20,14 @@ public record RecipeDetailDto(
         long ratingCount,
         LocalDateTime createdAt,
         List<RecipeIngredientDto> ingredients,
-        List<PreparationStepDto> steps
+        List<PreparationStepDto> steps,
+        Long mealTypeId,
+        Long dishTypeId,
+        Long dietTypeId,
+        String story,
+        String videoUrl,
+        String originCountry,
+        String originRegion,
+        String originCity
 ) {
 }
