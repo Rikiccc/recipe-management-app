@@ -1,6 +1,8 @@
 import { NgModule } from '@angular/core';
 import { RouterModule, Routes, UrlMatcher } from '@angular/router';
+import { authGuard } from '../../core/auth';
 import { RecipeDetails } from './recipe-details/recipe-details';
+import { RecipeForm } from './recipe-form/recipe-form';
 
 /** Matches only numeric ids, so other paths (e.g. "new") fall through to other routes. */
 export const recipeIdMatcher: UrlMatcher = (segments) =>
@@ -10,6 +12,8 @@ export const recipeIdMatcher: UrlMatcher = (segments) =>
 
 const routes: Routes = [
   { path: '', redirectTo: '/search', pathMatch: 'full' },
+  { path: 'new', component: RecipeForm, canActivate: [authGuard], title: 'Novi recept' },
+  { path: ':id/edit', component: RecipeForm, canActivate: [authGuard], title: 'Izmena recepta' },
   { matcher: recipeIdMatcher, component: RecipeDetails, title: 'Recept' },
 ];
 
