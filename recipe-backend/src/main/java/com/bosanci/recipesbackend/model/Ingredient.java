@@ -3,6 +3,9 @@ package com.bosanci.recipesbackend.model;
 import jakarta.persistence.*;
 import lombok.*;
 
+import java.util.HashSet;
+import java.util.Set;
+
 @Entity
 @Table(name = "ingredients")
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
@@ -26,4 +29,13 @@ public class Ingredient {
     /** Generic ingredients are false, branded ones are true. */
     @Column(nullable = false)
     private boolean branded;
+
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(
+            name = "ingredient_allergens",
+            joinColumns = @JoinColumn(name = "ingredient_id"),
+            inverseJoinColumns = @JoinColumn(name = "allergen_id")
+    )
+    @Builder.Default
+    private Set<Allergen> allergens = new HashSet<>();
 }

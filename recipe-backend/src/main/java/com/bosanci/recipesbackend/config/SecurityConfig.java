@@ -61,7 +61,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET,
                                 "/api/recipes/**",
                                 "/api/meal-types/**", "/api/dish-types/**", "/api/diet-types/**",
-                                "/api/ingredient-categories/**", "/api/allergens/**",
+                                "/api/ingredient-categories/**", "/api/allergens/**", "/api/ingredients/**",
                                 "/api/users/*/profile", "/api/users/*/recipes",
                                 "/uploads/**")
                         .permitAll()
