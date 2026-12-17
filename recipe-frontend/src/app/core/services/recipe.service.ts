@@ -2,7 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { Page, RecipeDetail, RecipeSearchCriteria, RecipeSummary } from '../models';
+import { Page, RecipeDetail, RecipeRequest, RecipeSearchCriteria, RecipeSummary } from '../models';
 
 
 @Injectable({ providedIn: 'root' })
@@ -57,6 +57,20 @@ export class RecipeService {
   /** Removes the recipe from favorites of the logged-in user. */
   removeFavorite(id: number): Observable<void> {
     return this.http.delete<void>(`${this.baseUrl}/${id}/favorite`);
+  }
+
+  create(request: RecipeRequest): Observable<RecipeDetail> {
+    return this.http.post<RecipeDetail>(this.baseUrl, request);
+  }
+
+  update(id: number, request: RecipeRequest): Observable<RecipeDetail> {
+    return this.http.put<RecipeDetail>(`${this.baseUrl}/${id}`, request);
+  }
+
+  uploadImage(id: number, file: File): Observable<RecipeDetail> {
+    const body = new FormData();
+    body.append('file', file);
+    return this.http.post<RecipeDetail>(`${this.baseUrl}/${id}/image`, body);
   }
 
   /** Deletes a recipe of the logged-in user. The backend answers 403 for recipes of other users. */
