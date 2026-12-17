@@ -22,12 +22,15 @@
         <mat-icon>arrow_back</mat-icon>
         Nazad
       </button>
-      @if (canReport()) {
-        <button mat-stroked-button type="button" class="report" (click)="openReport()">
-          <mat-icon>flag</mat-icon>
-          Prijavi recept
-        </button>
-      }
+      <div class="actions">
+        <app-favorite-button [recipeId]="r.id" [recipeName]="r.name" />
+        @if (canReport()) {
+          <button mat-stroked-button type="button" class="report" (click)="openReport()">
+            <mat-icon>flag</mat-icon>
+            Prijavi recept
+          </button>
+        }
+      </div>
     </div>
 
     <article>

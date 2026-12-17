@@ -49,6 +49,16 @@ export class RecipeService {
     return this.http.get<RecipeDetail>(`${this.baseUrl}/${id}`);
   }
 
+  /** Marks the recipe as a favorite of the logged-in user (safe to repeat). */
+  addFavorite(id: number): Observable<void> {
+    return this.http.put<void>(`${this.baseUrl}/${id}/favorite`, null);
+  }
+
+  /** Removes the recipe from favorites of the logged-in user. */
+  removeFavorite(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/${id}/favorite`);
+  }
+
   /** Deletes a recipe of the logged-in user. The backend answers 403 for recipes of other users. */
   delete(id: number): Observable<void> {
     return this.http.delete<void>(`${this.baseUrl}/${id}`);

@@ -156,6 +156,12 @@ h1 {
   gap: 8px;
   margin-bottom: 8px;
 
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
   .back {
     margin-bottom: 0;
   }

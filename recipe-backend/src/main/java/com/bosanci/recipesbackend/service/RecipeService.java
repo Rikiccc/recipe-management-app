@@ -12,10 +12,12 @@ import com.bosanci.recipesbackend.exception.BadRequestException;
 import com.bosanci.recipesbackend.exception.ForbiddenException;
 import com.bosanci.recipesbackend.exception.ResourceNotFoundException;
 import com.bosanci.recipesbackend.model.Allergen;
+import com.bosanci.recipesbackend.model.FavoriteRecipe;
 import com.bosanci.recipesbackend.model.Recipe;
 import com.bosanci.recipesbackend.model.RecipeIngredient;
 import com.bosanci.recipesbackend.model.RecipeSort;
 import com.bosanci.recipesbackend.model.User;
+import com.bosanci.recipesbackend.repository.FavoriteRecipeRepository;
 import com.bosanci.recipesbackend.repository.RatingRepository;
 import com.bosanci.recipesbackend.repository.RatingRepository.RatingSummary;
 import com.bosanci.recipesbackend.repository.RecipeRepository;
@@ -48,6 +50,7 @@ public class RecipeService {
 
     private final RecipeRepository recipeRepository;
     private final RatingRepository ratingRepository;
+    private final FavoriteRecipeRepository favoriteRepository;
     private final UserRepository userRepository;
     private final GeocodingService geocodingService;
     private final AppProperties properties;
@@ -172,6 +175,15 @@ public class RecipeService {
         return toPageResponse(recipeRepository.findByAuthorId(authorId, request));
     }
 
+    /** Favorite recipes of one user, most recently added first. */
+    public PageResponse<RecipeSummaryDto> getFavorites(Long userId, int page, int size) {
+        PageRequest request = pageRequest(page, size,
+                Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id")));
+        Page<FavoriteRecipe> favorites = favoriteRepository.findByUserId(userId, request);
+        return PageResponse.of(favorites,
+                items -> toSummaries(items.stream().map(FavoriteRecipe::getRecipe).toList()));
+    }
+
     /** Deletes a recipe. Only its author may do it; after that the recipe cannot be opened any more. */
     @Transactional
     public void delete(Long recipeId, Long userId) {
@@ -181,6 +193,7 @@ public class RecipeService {
             throw new ForbiddenException("Možete obrisati samo svoje recepte.");
         }
         ratingRepository.deleteByRecipeId(recipeId);
+        favoriteRepository.deleteByRecipeId(recipeId);
         recipeRepository.delete(recipe);
     }
 
@@ -189,6 +202,7 @@ public class RecipeService {
         Recipe recipe = recipeRepository.findById(recipeId)
                 .orElseThrow(() -> new ResourceNotFoundException("Recept", recipeId));
         ratingRepository.deleteByRecipeId(recipeId);
+        favoriteRepository.deleteByRecipeId(recipeId);
         recipeRepository.delete(recipe);
     }
 
