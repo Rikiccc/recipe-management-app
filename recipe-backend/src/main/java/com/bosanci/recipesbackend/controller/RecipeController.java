@@ -3,23 +3,31 @@ package com.bosanci.recipesbackend.controller;
 import com.bosanci.recipesbackend.dto.PageResponse;
 import com.bosanci.recipesbackend.dto.RecipeDetailDto;
 import com.bosanci.recipesbackend.dto.RecipeMapItemDto;
+import com.bosanci.recipesbackend.dto.RecipeRequest;
 import com.bosanci.recipesbackend.dto.RecipeSearchCriteria;
 import com.bosanci.recipesbackend.dto.RecipeSummaryDto;
 import com.bosanci.recipesbackend.model.RecipeSort;
 import com.bosanci.recipesbackend.security.AuthenticatedUser;
 import com.bosanci.recipesbackend.service.GeocodingService.Coordinates;
 import com.bosanci.recipesbackend.service.FavoriteService;
+import com.bosanci.recipesbackend.service.RecipeManagementService;
 import com.bosanci.recipesbackend.service.RecipeService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -30,6 +38,7 @@ public class RecipeController {
 
     private final RecipeService recipeService;
     private final FavoriteService favoriteService;
+    private final RecipeManagementService recipeManagementService;
 
     @GetMapping("/newest")
     public PageResponse<RecipeSummaryDto> getNewest(@RequestParam(defaultValue = "0") int page,
@@ -73,6 +82,24 @@ public class RecipeController {
     @GetMapping("/{id}")
     public RecipeDetailDto getById(@PathVariable Long id) {
         return recipeService.getById(id);
+    }
+
+    @PostMapping
+    public ResponseEntity<RecipeDetailDto> create(@Valid @RequestBody RecipeRequest request,
+                                                  @AuthenticationPrincipal AuthenticatedUser user) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(recipeManagementService.create(request, user.id()));
+    }
+
+    @PutMapping("/{id}")
+    public RecipeDetailDto update(@PathVariable Long id, @Valid @RequestBody RecipeRequest request,
+                                  @AuthenticationPrincipal AuthenticatedUser user) {
+        return recipeManagementService.update(id, request, user.id());
+    }
+
+    @PostMapping(value = "/{id}/image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public RecipeDetailDto updateImage(@PathVariable Long id, @RequestParam("file") MultipartFile file,
+                                       @AuthenticationPrincipal AuthenticatedUser user) {
+        return recipeManagementService.updateImage(id, file, user.id());
     }
 
     /** Marks the recipe as a favorite of the logged-in user. */

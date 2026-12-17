@@ -41,6 +41,23 @@ export class RecipeDetails {
     return !!user && !!recipe && user.id !== recipe.authorId;
   });
 
+  readonly isAuthor = computed(() => {
+    const user = this.auth.user();
+    const recipe = this.recipe();
+    return !!user && !!recipe && user.id === recipe.authorId;
+  });
+
+  readonly origin = computed(() => {
+    const r = this.recipe();
+    if (!r) {
+      return null;
+    }
+    const parts = [r.originCity, r.originRegion, r.originCountry].filter(
+      (part): part is string => !!part,
+    );
+    return parts.length ? parts.join(', ') : null;
+  });
+
   readonly preparationTime = computed(() => {
     const recipe = this.recipe();
     return recipe ? formatDuration(recipe.preparationTimeMinutes) : '';

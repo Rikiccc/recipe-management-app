@@ -19,6 +19,8 @@ public class FileStorageService {
     public static final String URL_PREFIX = "/uploads/";
 
     private static final String PROFILE_DIR = "profiles/";
+    private static final String RECIPE_DIR = "recipes/";
+    private static final String RECIPE_UPLOAD_PREFIX = "recipe-";
 
     private final Path root;
 
@@ -26,6 +28,7 @@ public class FileStorageService {
         this.root = Paths.get(properties.upload().dir()).toAbsolutePath().normalize();
         try {
             Files.createDirectories(root.resolve(PROFILE_DIR));
+            Files.createDirectories(root.resolve(RECIPE_DIR));
         } catch (IOException e) {
             throw new UncheckedIOException("Ne mogu da napravim folder za upload: " + root, e);
         }
@@ -47,6 +50,24 @@ public class FileStorageService {
             throw new UncheckedIOException("Čuvanje slike nije uspelo.", e);
         }
         return URL_PREFIX + relative;
+    }
+
+    public String saveRecipeImage(MultipartFile file, Long recipeId) {
+        if (file == null || file.isEmpty()) {
+            throw new BadRequestException("Izaberite sliku.");
+        }
+        String extension = detectImageExtension(file);
+        String relative = RECIPE_DIR + RECIPE_UPLOAD_PREFIX + recipeId + "-" + UUID.randomUUID() + "." + extension;
+        try (InputStream in = file.getInputStream()) {
+            Files.copy(in, root.resolve(relative));
+        } catch (IOException e) {
+            throw new UncheckedIOException("Čuvanje slike nije uspelo.", e);
+        }
+        return URL_PREFIX + relative;
+    }
+
+    public boolean isUploadedRecipeImage(String urlPath) {
+        return urlPath != null && urlPath.startsWith(URL_PREFIX + RECIPE_DIR + RECIPE_UPLOAD_PREFIX);
     }
 
     public void delete(String urlPath) {

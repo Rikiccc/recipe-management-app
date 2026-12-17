@@ -1,6 +1,8 @@
 import { RenderMode, ServerRoute } from '@angular/ssr';
 
 export const serverRoutes: ServerRoute[] = [
+  { path: 'recipes/new', renderMode: RenderMode.Client },
+  { path: 'recipes/:id/edit', renderMode: RenderMode.Client },
   {
     path: 'recipes/:id',
     renderMode: RenderMode.Client,

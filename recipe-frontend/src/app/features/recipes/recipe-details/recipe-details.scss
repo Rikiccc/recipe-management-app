@@ -170,3 +170,37 @@ h1 {
     color: #b3261e;
   }
 }
+.video {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 24px 0 0;
+
+  mat-icon {
+    color: #c62828;
+  }
+
+  a {
+    color: #8d4a00;
+    font-weight: 500;
+  }
+}
+
+.story {
+  margin-top: 24px;
+  padding: 16px 20px;
+  border-radius: 12px;
+  background: #fff8f0;
+
+  h2 {
+    margin: 0 0 8px;
+    font-size: 20px;
+    font-weight: 500;
+  }
+
+  p {
+    margin: 0;
+    white-space: pre-line;
+    line-height: 1.6;
+  }
+}

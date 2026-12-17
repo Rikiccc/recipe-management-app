@@ -40,6 +40,44 @@ export interface RecipeDetail extends RecipeSummary {
   description: string | null;
   ingredients: RecipeIngredient[];
   steps: PreparationStep[];
+  mealTypeId: number | null;
+  dishTypeId: number | null;
+  dietTypeId: number | null;
+  story: string | null;
+  videoUrl: string | null;
+  originCountry: string | null;
+  originRegion: string | null;
+  originCity: string | null;
+}
+
+export interface RecipeIngredientRequest {
+  ingredientId: number;
+  quantity: number | null;
+  unit: string | null;
+}
+
+export interface PreparationStepRequest {
+  title: string | null;
+  description: string;
+  preparationMethod: string;
+  durationMinutes: number | null;
+}
+
+export interface RecipeRequest {
+  name: string;
+  description: string | null;
+  mealTypeId: number;
+  dishTypeId: number;
+  dietTypeId: number | null;
+  servings: number;
+  preparationTimeMinutes: number;
+  ingredients: RecipeIngredientRequest[];
+  steps: PreparationStepRequest[];
+  story: string | null;
+  videoUrl: string | null;
+  originCountry: string | null;
+  originRegion: string | null;
+  originCity: string | null;
 }
 
 /** Recipes that User can prepare along with missing ingredients */
