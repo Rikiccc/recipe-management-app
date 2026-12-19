@@ -288,6 +288,59 @@
                 <mat-error>Opis koraka je obavezan.</mat-error>
               </mat-form-field>
             </div>
+
+            <div
+              class="step-photos"
+              [class.over]="dragOverStep() === step"
+              (dragover)="onStepDragOver(step, $event)"
+              (dragleave)="onStepDragLeave(step)"
+              (drop)="onStepDrop(step, $event)"
+            >
+              <div class="step-photos-head">
+                <span>
+                  Fotografije koraka ({{ step.controls.photos.value.length }}/{{ maxStepPhotos }})
+                </span>
+                <button
+                  mat-stroked-button
+                  type="button"
+                  [disabled]="step.controls.photos.value.length >= maxStepPhotos"
+                  (click)="stepFileInput.click()"
+                >
+                  <mat-icon>add_photo_alternate</mat-icon>
+                  Dodaj fotografije
+                </button>
+                <input
+                  #stepFileInput
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  hidden
+                  (change)="onStepPhotosSelected(step, $event)"
+                />
+              </div>
+              @if (step.controls.photos.value.length) {
+                <ul class="photo-list">
+                  @for (photo of step.controls.photos.value; track photo; let p = $index) {
+                    <li>
+                      <img [src]="photo.preview" [alt]="'Fotografija ' + (p + 1) + ' koraka ' + (i + 1)" />
+                      <button
+                        mat-mini-fab
+                        type="button"
+                        [attr.aria-label]="'Ukloni fotografiju ' + (p + 1)"
+                        (click)="removeStepPhoto(step, p)"
+                      >
+                        <mat-icon>close</mat-icon>
+                      </button>
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <p class="photo-hint">Prevucite fotografije ovde ili ih izaberite dugmetom.</p>
+              }
+              @if (step.controls.photoError.value; as photoError) {
+                <p class="field-error">{{ photoError }}</p>
+              }
+            </div>
           </mat-card>
         }
 
