@@ -20,7 +20,7 @@ import java.util.Map;
 import static java.util.Map.entry;
 
 /**
- * Adds main photos to test recipes that don't have one.
+ * Adds main photos to test recipes that don't have one, or whose photo file is missing.
  * 
  * On startup, photos are copied from src/main/resources/seed/recipes/
  * to uploads/recipes/. This also works for existing test recipes.
@@ -57,11 +57,8 @@ public class RecipeImageSeeder {
     public void assignMissingImages() {
         int assigned = 0;
         for (Recipe recipe : recipeRepository.findAll()) {
-            if (recipe.getMainImageUrl() != null && !recipe.getMainImageUrl().isBlank()) {
-                continue;
-            }
             String baseName = IMAGE_FILES.get(recipe.getName());
-            if (baseName == null) {
+            if (baseName == null || hasUsableImage(recipe.getMainImageUrl(), baseName)) {
                 continue;
             }
             String url = copySeedImage(baseName);
@@ -73,6 +70,18 @@ public class RecipeImageSeeder {
         if (assigned > 0) {
             log.info("Dodeljene slike za {} test recepata.", assigned);
         }
+    }
+
+    private boolean hasUsableImage(String url, String baseName) {
+        if (url == null || url.isBlank()) {
+            return false;
+        }
+        boolean seedImage = url.startsWith(FileStorageService.URL_PREFIX + UPLOAD_SUBDIR + baseName + ".");
+        if (!seedImage) {
+            return true;
+        }
+        Path file = fileStorage.root().resolve(url.substring(FileStorageService.URL_PREFIX.length())).normalize();
+        return Files.exists(file);
     }
 
     /** Copies an image from resources to the upload folder and returns its URL path. */
