@@ -1,0 +1,35 @@
+<section class="rate" aria-label="Ocenjivanje recepta">
+  @if (!loggedIn()) {
+    <p class="muted"><a routerLink="/auth/login">Prijavite se</a> da biste ocenili recept.</p>
+  } @else if (isAuthor()) {
+    <p class="muted">Ne možete oceniti svoj recept.</p>
+  } @else {
+    <span class="label">{{ myScore() ? 'Vaša ocena:' : 'Ocenite recept:' }}</span>
+    <div class="stars" role="radiogroup" aria-label="Ocena od 1 do 5" (mouseleave)="hover.set(0)">
+      @for (value of values; track value) {
+        <button
+          mat-icon-button
+          type="button"
+          role="radio"
+          [attr.aria-checked]="myScore() === value"
+          [attr.aria-label]="value + ' od 5'"
+          [disabled]="saving()"
+          (mouseenter)="hover.set(value)"
+          (focus)="hover.set(value)"
+          (blur)="hover.set(0)"
+          (click)="rate(value)"
+        >
+          <mat-icon [class.filled]="shown() >= value">
+            {{ shown() >= value ? 'star' : 'star_border' }}
+          </mat-icon>
+        </button>
+      }
+    </div>
+    @if (myScore()) {
+      <span class="hint">Ocenu možete promeniti klikom na drugu zvezdicu.</span>
+    }
+    @if (error(); as message) {
+      <p class="error" role="alert">{{ message }}</p>
+    }
+  }
+</section>
