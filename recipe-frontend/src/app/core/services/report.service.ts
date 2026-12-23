@@ -21,6 +21,10 @@ export class ReportService {
     return this.http.get<Page<ContentReport>>(`${this.baseUrl}/my`, { params });
   }
 
+  getMineById(id: number): Observable<ContentReport> {
+    return this.http.get<ContentReport>(`${this.baseUrl}/${id}`);
+  }
+
   withdraw(id: number): Observable<ContentReport> {
     return this.http.patch<ContentReport>(`${this.baseUrl}/${id}/withdraw`, null);
   }

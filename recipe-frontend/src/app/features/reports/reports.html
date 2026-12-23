@@ -17,6 +17,13 @@
     }
   </mat-button-toggle-group>
 
+  @if (single()) {
+    <button mat-button type="button" (click)="showAll()">
+      <mat-icon>arrow_back</mat-icon>
+      Prikaži sve prijave
+    </button>
+  }
+
   @if (loading() && !reports().length) {
     <div class="center" role="status">
       <mat-spinner diameter="40"></mat-spinner>

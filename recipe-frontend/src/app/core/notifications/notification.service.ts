@@ -31,6 +31,8 @@ export class NotificationService {
 
   private readonly incomingSubject = new Subject<NotificationItem>();
 
+  private readonly reconnectedSubject = new Subject<void>();
+
   private activeToken: string | null = null;
   private abortController: AbortController | null = null;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
@@ -39,6 +41,8 @@ export class NotificationService {
 
   readonly unreadCount = signal(0);
   readonly incoming$ = this.incomingSubject.asObservable();
+  /** Emituje posle ponovnog povezivanja, jer su notifikacije mogle stići dok veze nije bilo. */
+  readonly reconnected$ = this.reconnectedSubject.asObservable();
 
   getNotifications(
     status: NotificationStatusFilter = 'ALL',
@@ -167,6 +171,7 @@ export class NotificationService {
       this.retryDelayMs = INITIAL_RETRY_MS;
       if (isReconnect) {
         this.refreshUnreadCount();
+        this.reconnectedSubject.next();
       }
 
       const reader = response.body.getReader();

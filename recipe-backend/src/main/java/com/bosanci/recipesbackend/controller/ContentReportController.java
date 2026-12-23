@@ -36,6 +36,11 @@ public class ContentReportController {
         return reportService.getMyReports(user.id(), status, page, size);
     }
 
+    @GetMapping("/{id}")
+    public ReportDto getMyReport(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable Long id) {
+        return reportService.getMyReport(user.id(), id);
+    }
+
     @PatchMapping("/{id}/withdraw")
     public ReportDto withdraw(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable Long id) {
         return reportService.withdraw(user.id(), id);

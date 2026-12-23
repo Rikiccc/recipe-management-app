@@ -6,8 +6,10 @@ import com.bosanci.recipesbackend.exception.BadRequestException;
 import com.bosanci.recipesbackend.exception.ResourceNotFoundException;
 import com.bosanci.recipesbackend.model.Notification;
 import com.bosanci.recipesbackend.model.NotificationType;
+import com.bosanci.recipesbackend.model.Role;
 import com.bosanci.recipesbackend.model.User;
 import com.bosanci.recipesbackend.repository.NotificationRepository;
+import com.bosanci.recipesbackend.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
@@ -28,12 +30,13 @@ public class NotificationService {
 
     private final NotificationRepository notificationRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final UserRepository userRepository;
 
     @Transactional
     public Notification notify(User recipient, NotificationType type, String title, String message, String link) {
         Notification notification = new Notification();
         notification.setRecipient(recipient);
-        notification.setType(type);
+        notification.setType(type.name());
         notification.setTitle(title);
         notification.setMessage(message);
         notification.setLink(link);
@@ -43,6 +46,16 @@ public class NotificationService {
             eventPublisher.publishEvent(new NotificationCreatedEvent(saved.getRecipient().getId(), toDto(saved)));
         }
         return saved;
+    }
+
+    /** Šalje notifikaciju svim aktivnim administratorima, osim onome ko je pokrenuo akciju. */
+    @Transactional
+    public void notifyAdmins(NotificationType type, String title, String message, String link, Long excludedUserId) {
+        for (User admin : userRepository.findByRole(Role.ADMIN)) {
+            if (admin.isEnabled() && !admin.getId().equals(excludedUserId)) {
+                notify(admin, type, title, message, link);
+            }
+        }
     }
 
     public PageResponse<NotificationDto> getForUser(Long recipientId, String status, int page, int size) {
@@ -103,7 +116,7 @@ public class NotificationService {
     private NotificationDto toDto(Notification notification) {
         return new NotificationDto(
                 notification.getId(),
-                notification.getType() != null ? notification.getType().name() : null,
+                notification.getType(),
                 notification.getTitle(),
                 notification.getMessage(),
                 notification.getLink(),

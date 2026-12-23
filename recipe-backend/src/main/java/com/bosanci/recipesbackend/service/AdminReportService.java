@@ -32,7 +32,7 @@ import java.util.List;
 public class AdminReportService {
 
     private static final int MAX_PAGE_SIZE = 50;
-    private static final String MY_REPORTS_LINK = "/reports";
+    private static final String MY_REPORTS_LINK = "/reports?report=";
 
     private final ContentReportRepository reportRepository;
     private final RecipeRepository recipeRepository;
@@ -102,7 +102,7 @@ public class AdminReportService {
                 NotificationType.REPORT_REJECTED,
                 "Prijava je odbijena",
                 "Vaša prijava za „" + report.getTargetTitle() + "“ je odbijena. Razlog: " + trimmedReason,
-                MY_REPORTS_LINK);
+                MY_REPORTS_LINK + report.getId());
         return toDto(report);
     }
 
@@ -134,7 +134,7 @@ public class AdminReportService {
                 ? "Vaša prijava za „" + report.getTargetTitle() + "“ je prihvaćena i sadržaj je uklonjen."
                 : "Vaša prijava za „" + report.getTargetTitle() + "“ je prihvaćena.";
         notificationService.notify(report.getReporter(), NotificationType.REPORT_ACCEPTED,
-                "Prijava je prihvaćena", message, MY_REPORTS_LINK);
+                "Prijava je prihvaćena", message, MY_REPORTS_LINK + report.getId());
     }
 
     private ReportedContentDto loadContent(ContentReport report) {

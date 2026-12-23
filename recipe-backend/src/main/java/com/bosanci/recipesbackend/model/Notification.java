@@ -23,9 +23,9 @@ public class Notification {
     @JoinColumn(name = "recipient_id", nullable = false)
     private User recipient;
 
-    @Enumerated(EnumType.STRING)
+    /** Čuva se kao tekst, da nepoznata (stara ili novija) vrednost u bazi ne obori celu listu. */
     @Column(nullable = false, length = 40)
-    private NotificationType type;
+    private String type;
 
     @Column(nullable = false, length = 150)
     private String title;
