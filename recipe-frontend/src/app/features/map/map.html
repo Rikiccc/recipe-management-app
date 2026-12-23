@@ -70,6 +70,85 @@
     </div>
   </header>
 
+  <section class="map-filters-panel" [formGroup]="filterForm" aria-label="Filteri mape">
+    <div class="filters-grid">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Tip jela</mat-label>
+        <mat-select formControlName="dishType">
+          <mat-option value="">Svi tipovi jela</mat-option>
+          @for (dish of filterOptions.dishTypes; track dish) {
+            <mat-option [value]="dish">{{ dish }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Tip obroka</mat-label>
+        <mat-select formControlName="mealType">
+          <mat-option value="">Svi tipovi obroka</mat-option>
+          @for (meal of filterOptions.mealTypes; track meal) {
+            <mat-option [value]="meal">{{ meal }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Država</mat-label>
+        <mat-select formControlName="country">
+          <mat-option value="">Sve države</mat-option>
+          @for (country of filterOptions.countries; track country) {
+            <mat-option [value]="country">{{ country }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ mode === 'AUTHOR' ? 'Region autora' : 'Region porekla' }}</mat-label>
+        <mat-select formControlName="region">
+          <mat-option value="">Svi regioni</mat-option>
+          @for (region of filterOptions.regions; track region) {
+            <mat-option [value]="region">{{ region }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Vreme pripreme</mat-label>
+        <mat-select formControlName="maxPrepTime">
+          <mat-option [value]="null">Sva vremena</mat-option>
+          @for (opt of prepTimeOptions; track opt.value) {
+            <mat-option [value]="opt.value">{{ opt.label }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Minimalna ocena</mat-label>
+        <mat-select formControlName="minRating">
+          <mat-option [value]="null">Sve ocene</mat-option>
+          @for (opt of ratingOptions; track opt.value) {
+            <mat-option [value]="opt.value">{{ opt.label }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    </div>
+
+    <div class="filters-footer">
+      <span class="filters-count">
+        Prikazano recepata: <strong>{{ recipes.length }}</strong>
+      </span>
+      <button
+        mat-stroked-button
+        type="button"
+        (click)="resetFilters()"
+        [disabled]="activeFilterCount === 0"
+      >
+        <mat-icon>filter_alt_off</mat-icon>
+        Poništi filtere@if (activeFilterCount > 0) { ({{ activeFilterCount }})}
+      </button>
+    </div>
+  </section>
+
   @if (errorMessage) {
     <div class="map-error">{{ errorMessage }}</div>
   }
@@ -78,6 +157,20 @@
     @if (loading || searchingLocation) {
       <div class="map-loading-overlay">
         <mat-spinner diameter="40"></mat-spinner>
+      </div>
+    }
+
+    @if (!loading && hasLoadedOnce && recipes.length === 0) {
+      <div class="map-empty-overlay">
+        <div class="map-empty-card">
+          <mat-icon>search_off</mat-icon>
+          <p>Nema recepata koji odgovaraju izabranim filterima.</p>
+          @if (activeFilterCount > 0) {
+            <button mat-flat-button color="primary" type="button" (click)="resetFilters()">
+              Poništi filtere
+            </button>
+          }
+        </div>
       </div>
     }
 
@@ -113,7 +206,7 @@
     </div>
   </div>
 
-  @if (isDetailedZoom) {
+  @if (isDetailedZoom && recipes.length > 0) {
     <section class="zoomed-recipes-section">
       <div class="zoomed-section-header">
         <h2>Recepti u prikazanom delu mape ({{ visibleZoomedRecipes.length }})</h2>
@@ -154,12 +247,22 @@
                 <div class="zoomed-card-meta">
                   <strong>Autor:</strong> {{ recipe.authorUsername || 'Nepoznat autor' }}
                 </div>
+                @if (recipe.mealType) {
+                  <div class="zoomed-card-meta">
+                    <strong>Obrok:</strong> {{ recipe.mealType }}
+                  </div>
+                }
                 <div class="zoomed-card-meta">
                   <strong>Poreklo:</strong> {{ formatOrigin(recipe) }}
                 </div>
                 @if (mode === 'AUTHOR' && recipe.authorRegion) {
                   <div class="zoomed-card-meta">
                     <strong>Region autora:</strong> {{ recipe.authorRegion }}
+                  </div>
+                }
+                @if (recipe.preparationTimeMinutes !== null) {
+                  <div class="zoomed-card-meta">
+                    <strong>Vreme pripreme:</strong> {{ recipe.preparationTimeMinutes }} min
                   </div>
                 }
 
