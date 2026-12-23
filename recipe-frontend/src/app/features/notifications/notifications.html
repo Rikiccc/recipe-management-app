@@ -1,1 +1,135 @@
-<p>notifications works!</p>
+<section class="notifications-page">
+  <header class="notifications-header">
+    <div class="header-text">
+      <h1>Notifikacije</h1>
+      <p>
+        Pregled svih obaveštenja o prijavama, predlozima kategorija, isteku roka namirnica i
+        podsetnicima za kupovinu.
+      </p>
+    </div>
+
+    <div class="header-actions">
+      <mat-button-toggle-group
+        [value]="statusFilter()"
+        (change)="onStatusFilterChange($event.value)"
+        aria-label="Filter statusa notifikacija"
+      >
+        <mat-button-toggle value="ALL">Sve</mat-button-toggle>
+        <mat-button-toggle value="UNREAD">
+          Nepročitane
+          @if (notificationService.unreadCount() > 0) {
+            <span class="filter-badge">{{ notificationService.unreadCount() }}</span>
+          }
+        </mat-button-toggle>
+        <mat-button-toggle value="READ">Pročitane</mat-button-toggle>
+      </mat-button-toggle-group>
+
+      <button
+        mat-stroked-button
+        type="button"
+        (click)="onMarkAllAsRead()"
+        [disabled]="notificationService.unreadCount() === 0 || markingAll()"
+      >
+        <mat-icon>done_all</mat-icon>
+        Označi sve kao pročitano
+      </button>
+    </div>
+  </header>
+
+  @if (errorMessage()) {
+    <div class="notifications-error" role="alert">{{ errorMessage() }}</div>
+  }
+
+  @if (loading()) {
+    <div class="notifications-loading">
+      <mat-spinner diameter="40"></mat-spinner>
+    </div>
+  } @else if (notifications().length === 0) {
+    <div class="notifications-empty">
+      <mat-icon>notifications_none</mat-icon>
+      @if (statusFilter() === 'UNREAD') {
+        <h2>Nema nepročitanih notifikacija</h2>
+        <p>Sve poruke ste već pročitali.</p>
+      } @else if (statusFilter() === 'READ') {
+        <h2>Nema pročitanih notifikacija</h2>
+        <p>Pročitane notifikacije će se prikazivati ovde.</p>
+      } @else {
+        <h2>Još uvek nemate notifikacija</h2>
+        <p>Nova obaveštenja će se automatski pojaviti ovde čim stignu.</p>
+      }
+    </div>
+  } @else {
+    <div class="notifications-list" role="list">
+      @for (item of notifications(); track item.id) {
+        @let visual = getVisual(item.type);
+        <article
+          class="notification-card"
+          [class.is-unread]="!item.read"
+          role="listitem"
+        >
+          <div
+            class="notification-main"
+            [class.is-clickable]="hasValidLink(item.link)"
+            [attr.role]="hasValidLink(item.link) ? 'button' : null"
+            [attr.tabindex]="hasValidLink(item.link) ? 0 : null"
+            (click)="onOpenNotification(item)"
+            (keydown.enter)="onOpenNotification(item)"
+            (keydown.space)="$event.preventDefault(); onOpenNotification(item)"
+          >
+            <div class="notification-icon" [ngClass]="visual.cssClass" aria-hidden="true">
+              <mat-icon>{{ visual.icon }}</mat-icon>
+            </div>
+
+            <div class="notification-content">
+              <div class="notification-meta-row">
+                <span class="type-pill" [ngClass]="visual.cssClass">{{ visual.label }}</span>
+                <span class="status-pill" [class.unread]="!item.read">
+                  @if (!item.read) {
+                    <span class="unread-dot" aria-hidden="true"></span>
+                    Nepročitano
+                  } @else {
+                    Pročitano
+                  }
+                </span>
+                <span class="notification-date">{{ formatDate(item.createdAt) }}</span>
+              </div>
+
+              <h2 class="notification-title">{{ item.title }}</h2>
+              <p class="notification-message">{{ item.message }}</p>
+
+              @if (hasValidLink(item.link)) {
+                <span class="notification-link-hint">
+                  Otvori povezani sadržaj
+                  <mat-icon>arrow_forward</mat-icon>
+                </span>
+              }
+            </div>
+          </div>
+
+          <div class="notification-actions">
+            <button
+              mat-icon-button
+              type="button"
+              [disabled]="isUpdating(item.id)"
+              [matTooltip]="item.read ? 'Označi kao nepročitano' : 'Označi kao pročitano'"
+              [attr.aria-label]="item.read ? 'Označi kao nepročitano' : 'Označi kao pročitano'"
+              (click)="onToggleRead(item)"
+            >
+              <mat-icon>{{ item.read ? 'mark_email_unread' : 'mark_email_read' }}</mat-icon>
+            </button>
+          </div>
+        </article>
+      }
+    </div>
+
+    <mat-paginator
+      class="notifications-paginator"
+      [length]="totalElements()"
+      [pageIndex]="page()"
+      [pageSize]="pageSize()"
+      [pageSizeOptions]="[10, 20, 50]"
+      showFirstLastButtons
+      (page)="onPageChange($event)"
+    ></mat-paginator>
+  }
+</section>
