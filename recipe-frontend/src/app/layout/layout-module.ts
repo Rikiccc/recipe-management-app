@@ -6,6 +6,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatDialogModule } from '@angular/material/dialog';
+import { MatBadgeModule } from '@angular/material/badge';
+import { MatSnackBarModule } from '@angular/material/snack-bar';
 
 import { MainLayout } from './main-layout/main-layout';
 import { Header } from './header/header';
@@ -23,7 +25,9 @@ import { SharedModule } from '../shared/shared-module';
     MatButtonModule,
     MatIconModule,
     MatMenuModule,
-    MatDialogModule
+    MatDialogModule,
+    MatBadgeModule,
+    MatSnackBarModule,
   ],
   exports: [MainLayout, NotFound],
 })
