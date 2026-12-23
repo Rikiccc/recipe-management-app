@@ -16,7 +16,20 @@
 
   @if (ready()) {
     @if (auth.user(); as user) {
-      <button mat-icon-button aria-label="Notifikacije" routerLink="/notifications"><mat-icon>notifications</mat-icon></button>
+      <button
+        mat-icon-button
+        class="notifications-btn"
+        routerLink="/notifications"
+        routerLinkActive="active"
+        [attr.aria-label]="notificationAriaLabel()"
+      >
+        <mat-icon
+          [matBadge]="notificationBadge()"
+          [matBadgeHidden]="notificationService.unreadCount() === 0"
+          matBadgeSize="small"
+          aria-hidden="false"
+        >notifications</mat-icon>
+      </button>
 
       <button mat-button class="user-btn" [matMenuTriggerFor]="userMenu" [attr.aria-label]="'Korisnički meni: ' + user.username">
         @if (user.profileImage; as image) {

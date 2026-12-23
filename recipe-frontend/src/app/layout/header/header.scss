@@ -38,3 +38,8 @@
   .links, .auth-btn, .user-btn { display: none; }
   .menu-btn { display: inline-flex; }
 }
+
+.notifications-btn {
+  --mat-badge-background-color: #d32f2f;
+  --mat-badge-text-color: #ffffff;
+}
