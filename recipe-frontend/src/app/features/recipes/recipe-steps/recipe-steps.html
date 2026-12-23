@@ -9,6 +9,21 @@
           <div class="content">
             <h3>{{ step.title || 'Korak ' + step.stepNumber }}</h3>
             <p>{{ step.description }}</p>
+            @if (step.photoUrls.length) {
+              <ul class="photos">
+                @for (url of step.photoUrls; track url; let p = $index) {
+                  <li>
+                    <a [href]="url" target="_blank" rel="noopener">
+                      <img
+                        [src]="url"
+                        loading="lazy"
+                        [alt]="'Fotografija ' + (p + 1) + ' koraka ' + step.stepNumber"
+                      />
+                    </a>
+                  </li>
+                }
+              </ul>
+            }
             @if (step.preparationMethod || step.duration) {
               <p class="info">
                 @if (step.preparationMethod) {

@@ -17,6 +17,7 @@ export class RecipeSteps {
       .sort((a, b) => a.stepNumber - b.stepNumber)
       .map((step) => ({
         ...step,
+        photoUrls: step.photoUrls ?? [],
         duration: step.durationMinutes ? formatDuration(step.durationMinutes) : null,
       })),
   );

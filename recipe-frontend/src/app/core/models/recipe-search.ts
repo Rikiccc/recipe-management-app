@@ -11,17 +11,3 @@ export interface RecipeSearchCriteria {
   maxTime?: number | null;
   sort?: RecipeSort;
 }
-
-export const METHODS_WITHOUT_REQUIRED_DURATION: string[] = ['Bez termičke obrade', 'Ostalo'];
-
-export const PREPARATION_METHODS: string[] = [
-  'Kuvanje',
-  'Pečenje',
-  'Prženje',
-  'Dinstanje',
-  'Grilovanje',
-  'Pohovanje',
-  'Kuvanje na pari',
-  'Bez termičke obrade',
-  'Ostalo',
-];

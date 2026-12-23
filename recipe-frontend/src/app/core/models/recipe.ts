@@ -1,3 +1,5 @@
+import { PreparationMethod } from './preparation-method';
+
 /** RecipeSummaryDto. */
 export interface RecipeSummary {
   id: number;
@@ -31,8 +33,10 @@ export interface PreparationStep {
   stepNumber: number;
   title: string | null;
   description: string;
-  preparationMethod: string | null;
+  preparationMethod: PreparationMethod | null;
   durationMinutes: number | null;
+  /** Full URLs of the step photographs, in display order. */
+  photoUrls: string[];
 }
 
 /** Full recipe for the details page (RecipeDetailDto). */
@@ -59,8 +63,10 @@ export interface RecipeIngredientRequest {
 export interface PreparationStepRequest {
   title: string | null;
   description: string;
-  preparationMethod: string;
+  preparationMethod: PreparationMethod;
   durationMinutes: number | null;
+  /** Already uploaded photographs of this step that stay on it. New files are uploaded after saving. */
+  photoUrls: string[];
 }
 
 export interface RecipeRequest {

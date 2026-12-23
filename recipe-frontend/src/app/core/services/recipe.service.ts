@@ -73,6 +73,13 @@ export class RecipeService {
     return this.http.post<RecipeDetail>(`${this.baseUrl}/${id}/image`, body);
   }
 
+  /** Uploads one photograph of a step. The recipe has to be saved first, steps are numbered from 1. */
+  uploadStepPhoto(id: number, stepNumber: number, file: File): Observable<RecipeDetail> {
+    const body = new FormData();
+    body.append('file', file);
+    return this.http.post<RecipeDetail>(`${this.baseUrl}/${id}/steps/${stepNumber}/photos`, body);
+  }
+
   /** Deletes a recipe of the logged-in user. The backend answers 403 for recipes of other users. */
   delete(id: number): Observable<void> {
     return this.http.delete<void>(`${this.baseUrl}/${id}`);

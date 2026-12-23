@@ -277,7 +277,8 @@ public class RecipeService {
                 .toList();
         List<PreparationStepDto> steps = recipe.getSteps().stream()
                 .map(step -> new PreparationStepDto(step.getStepNumber(), step.getTitle(), step.getDescription(),
-                        step.getPreparationMethod(), step.getDurationMinutes()))
+                        step.getPreparationMethod(), step.getDurationMinutes(),
+                        step.getPhotoUrls().stream().map(this::publicUrl).toList()))
                 .toList();
 
         return new RecipeDetailDto(

@@ -102,6 +102,13 @@ public class RecipeController {
         return recipeManagementService.updateImage(id, file, user.id());
     }
 
+    @PostMapping(value = "/{id}/steps/{stepNumber}/photos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public RecipeDetailDto addStepPhoto(@PathVariable Long id, @PathVariable int stepNumber,
+                                        @RequestParam("file") MultipartFile file,
+                                        @AuthenticationPrincipal AuthenticatedUser user) {
+        return recipeManagementService.addStepPhoto(id, stepNumber, file, user.id());
+    }
+
     /** Marks the recipe as a favorite of the logged-in user. */
     @PutMapping("/{id}/favorite")
     public ResponseEntity<Void> addFavorite(@PathVariable Long id, @AuthenticationPrincipal AuthenticatedUser user) {
