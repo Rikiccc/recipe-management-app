@@ -15,5 +15,8 @@ public record RecipeMapItemDto(
         Double longitude,
         String mainImageUrl,
         Double averageRating,
-        long ratingCount
-) {}
+        long ratingCount,
+        String mealType,
+        Integer preparationTimeMinutes
+) {
+}

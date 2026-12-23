@@ -11,7 +11,7 @@ import {
   inject,
 } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
-import { FormControl } from '@angular/forms';
+import { FormControl, FormGroup } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 import type * as Leaflet from 'leaflet';
@@ -20,10 +20,17 @@ import {
   MapDisplayMode,
   MapLocationSuggestion,
   MapRecipeCluster,
+  RecipeMapFilterOptions,
+  RecipeMapFilters,
   RecipeMapItem,
 } from './models/recipe-map.model';
 import { RecipeMapService } from './services/recipe-map.service';
 import { DETAIL_ZOOM_THRESHOLD, clusterRecipesByZoom } from './utils/map-cluster.util';
+
+interface SelectOption<T> {
+  label: string;
+  value: T;
+}
 
 @Component({
   selector: 'app-map',
@@ -42,11 +49,47 @@ export class Map implements OnInit, AfterViewInit, OnDestroy {
 
   readonly detailZoomThreshold = DETAIL_ZOOM_THRESHOLD;
 
+  readonly prepTimeOptions: readonly SelectOption<number>[] = [
+    { label: 'Do 15 min', value: 15 },
+    { label: 'Do 30 min', value: 30 },
+    { label: 'Do 45 min', value: 45 },
+    { label: 'Do 60 min', value: 60 },
+    { label: 'Do 90 min', value: 90 },
+    { label: 'Do 120 min', value: 120 },
+    { label: 'Do 180 min', value: 180 },
+  ];
+
+  readonly ratingOptions: readonly SelectOption<number>[] = [
+    { label: '2.0+ ★', value: 2 },
+    { label: '3.0+ ★', value: 3 },
+    { label: '3.5+ ★', value: 3.5 },
+    { label: '4.0+ ★', value: 4 },
+    { label: '4.5+ ★', value: 4.5 },
+    { label: '5.0 ★', value: 5 },
+  ];
+
   mode: MapDisplayMode = 'ORIGIN';
   recipes: RecipeMapItem[] = [];
   visibleZoomedRecipes: RecipeMapItem[] = [];
   highlightedRecipeId: number | null = null;
   currentZoom = 5;
+  hasLoadedOnce = false;
+
+  filterOptions: RecipeMapFilterOptions = {
+    dishTypes: [],
+    mealTypes: [],
+    countries: [],
+    regions: [],
+  };
+
+  filterForm = new FormGroup({
+    dishType: new FormControl('', { nonNullable: true }),
+    mealType: new FormControl('', { nonNullable: true }),
+    country: new FormControl('', { nonNullable: true }),
+    region: new FormControl('', { nonNullable: true }),
+    maxPrepTime: new FormControl<number | null>(null),
+    minRating: new FormControl<number | null>(null),
+  });
 
   locationSuggestions: MapLocationSuggestion[] = [];
   filteredSuggestions: MapLocationSuggestion[] = [];
@@ -62,9 +105,24 @@ export class Map implements OnInit, AfterViewInit, OnDestroy {
   private mapInstance: Leaflet.Map | null = null;
   private markersLayer: Leaflet.LayerGroup | null = null;
   private searchSub?: Subscription;
+  private filterFormSub?: Subscription;
+  private recipesSub?: Subscription;
+  private filterOptionsSub?: Subscription;
 
   get isDetailedZoom(): boolean {
     return this.currentZoom >= this.detailZoomThreshold;
+  }
+
+  get activeFilterCount(): number {
+    const raw = this.filterForm.getRawValue();
+    let count = 0;
+    if (raw.dishType) count++;
+    if (raw.mealType) count++;
+    if (raw.country) count++;
+    if (raw.region) count++;
+    if (raw.maxPrepTime !== null) count++;
+    if (raw.minRating !== null) count++;
+    return count;
   }
 
   ngOnInit(): void {
@@ -73,6 +131,10 @@ export class Map implements OnInit, AfterViewInit, OnDestroy {
         this.filterSuggestions(value);
       }
     );
+
+    this.filterFormSub = this.filterForm.valueChanges.subscribe(() => {
+      this.loadRecipes();
+    });
   }
 
   ngAfterViewInit(): void {
@@ -84,6 +146,9 @@ export class Map implements OnInit, AfterViewInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.searchSub?.unsubscribe();
+    this.filterFormSub?.unsubscribe();
+    this.recipesSub?.unsubscribe();
+    this.filterOptionsSub?.unsubscribe();
     if (this.mapInstance) {
       this.mapInstance.remove();
       this.mapInstance = null;
@@ -103,6 +168,23 @@ export class Map implements OnInit, AfterViewInit, OnDestroy {
     }
     this.mode = newMode;
     this.locationSearchControl.setValue('');
+    this.filterForm.patchValue({ region: '' }, { emitEvent: false });
+    this.loadFilterOptions();
+    this.loadRecipes();
+  }
+
+  resetFilters(): void {
+    this.filterForm.reset(
+      {
+        dishType: '',
+        mealType: '',
+        country: '',
+        region: '',
+        maxPrepTime: null,
+        minRating: null,
+      },
+      { emitEvent: false }
+    );
     this.loadRecipes();
   }
 
@@ -175,6 +257,37 @@ export class Map implements OnInit, AfterViewInit, OnDestroy {
     return parts.length > 0 ? parts.join(', ') : 'Nije navedeno';
   }
 
+  private buildActiveFilters(): RecipeMapFilters {
+    const raw = this.filterForm.getRawValue();
+    return {
+      dishType: raw.dishType || undefined,
+      mealType: raw.mealType || undefined,
+      country: raw.country || undefined,
+      region: raw.region || undefined,
+      maxPrepTime: raw.maxPrepTime,
+      minRating: raw.minRating,
+    };
+  }
+
+  private loadFilterOptions(): void {
+    this.filterOptionsSub?.unsubscribe();
+    this.filterOptionsSub = this.recipeMapService.getFilterOptions(this.mode).subscribe({
+      next: (options: RecipeMapFilterOptions) => {
+        this.filterOptions = options;
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.filterOptions = {
+          dishTypes: [],
+          mealTypes: [],
+          countries: [],
+          regions: [],
+        };
+        this.cdr.markForCheck();
+      },
+    });
+  }
+
   private async initMap(): Promise<void> {
     if (!this.mapContainer) {
       return;
@@ -230,26 +343,33 @@ export class Map implements OnInit, AfterViewInit, OnDestroy {
     });
 
     this.markersLayer = L.layerGroup().addTo(this.mapInstance);
+    this.loadFilterOptions();
     this.loadRecipes();
   }
 
   private loadRecipes(): void {
+    this.recipesSub?.unsubscribe();
     this.loading = true;
     this.errorMessage = '';
     this.cdr.markForCheck();
 
-    this.recipeMapService.getMapRecipes(this.mode).subscribe({
+    const filters = this.buildActiveFilters();
+    this.recipesSub = this.recipeMapService.getMapRecipes(this.mode, filters).subscribe({
       next: (items: RecipeMapItem[]) => {
         this.recipes = items;
+        this.hasLoadedOnce = true;
         this.loading = false;
         this.buildLocationSuggestions();
-        this.fitAllMarkers();
+        if (items.length > 0) {
+          this.fitAllMarkers();
+        }
         this.renderMarkers();
         this.updateVisibleZoomedRecipes();
         this.cdr.markForCheck();
       },
       error: (err: { error?: { message?: string } }) => {
         this.loading = false;
+        this.hasLoadedOnce = true;
         this.errorMessage = err?.error?.message || 'Greška pri učitavanju recepata na mapi.';
         this.cdr.markForCheck();
       },
@@ -492,6 +612,13 @@ export class Map implements OnInit, AfterViewInit, OnDestroy {
     const dishTypeHtml = recipe.dishType
       ? `<span class="recipe-popup-badge">${this.escapeHtml(recipe.dishType)}</span>`
       : '';
+    const mealTypeHtml = recipe.mealType
+      ? `<div class="recipe-popup-meta"><strong>Obrok:</strong> ${this.escapeHtml(recipe.mealType)}</div>`
+      : '';
+    const prepTimeHtml =
+      recipe.preparationTimeMinutes !== null
+        ? `<div class="recipe-popup-meta"><strong>Vreme pripreme:</strong> ${recipe.preparationTimeMinutes} min</div>`
+        : '';
     const originText = this.escapeHtml(this.formatOrigin(recipe));
 
     const authorRegionHtml =
@@ -515,8 +642,10 @@ export class Map implements OnInit, AfterViewInit, OnDestroy {
           ${dishTypeHtml}
           <h3 class="recipe-popup-title">${safeName}</h3>
           <div class="recipe-popup-meta"><strong>Autor:</strong> ${safeAuthor}</div>
+          ${mealTypeHtml}
           <div class="recipe-popup-meta"><strong>Poreklo:</strong> ${originText}</div>
           ${authorRegionHtml}
+          ${prepTimeHtml}
           ${ratingHtml}
           <a class="recipe-popup-link" href="/recipes/${recipe.id}">
             Otvori recept →
