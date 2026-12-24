@@ -1,1 +1,136 @@
-<p>pantry works!</p>
+<section class="pantry">
+  <header class="page-header">
+    <div>
+      <h1>Moje namirnice</h1>
+      <p>
+        Evidencija namirnica koje imate kod kuće. Nedelju dana pre isteka roka stiže obaveštenje.
+      </p>
+    </div>
+    <button mat-flat-button type="button" (click)="add()">
+      <mat-icon>add</mat-icon>
+      Dodaj namirnicu
+    </button>
+  </header>
+
+  @if (loading() && !items().length) {
+    <div class="center" role="status"><mat-spinner diameter="40"></mat-spinner></div>
+  } @else if (error(); as message) {
+    <div class="notice error" role="alert">
+      <mat-icon>cloud_off</mat-icon>
+      <span>{{ message }}</span>
+      <button mat-stroked-button type="button" (click)="load()">Pokušaj ponovo</button>
+    </div>
+  } @else if (!items().length) {
+    <div class="empty">
+      <mat-icon>kitchen</mat-icon>
+      <p>Još niste dodali nijednu namirnicu.</p>
+      <button mat-stroked-button type="button" (click)="add()">Dodaj prvu namirnicu</button>
+    </div>
+  } @else {
+    @if (expiringCount() || expiredCount()) {
+      <div class="alerts">
+        @if (expiringCount()) {
+          <span class="badge soon"
+            ><mat-icon>schedule</mat-icon>Uskoro ističe: {{ expiringCount() }}</span
+          >
+        }
+        @if (expiredCount()) {
+          <span class="badge expired"
+            ><mat-icon>error_outline</mat-icon>Isteklo: {{ expiredCount() }}</span
+          >
+        }
+      </div>
+    }
+
+    <div class="toolbar">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search">
+        <mat-icon matPrefix>search</mat-icon>
+        <mat-label>Pretraži namirnice</mat-label>
+        <input matInput [value]="search()" (input)="onSearch($event)" autocomplete="off" />
+      </mat-form-field>
+      <mat-button-toggle-group
+        [value]="sort()"
+        (change)="sort.set($event.value)"
+        aria-label="Sortiranje"
+        hideSingleSelectionIndicator
+      >
+        <mat-button-toggle value="expiry">Po roku</mat-button-toggle>
+        <mat-button-toggle value="name">Po nazivu</mat-button-toggle>
+      </mat-button-toggle-group>
+    </div>
+
+    <mat-card appearance="outlined" class="table-card">
+      <table mat-table [dataSource]="visible()">
+        <ng-container matColumnDef="name">
+          <th mat-header-cell *matHeaderCellDef>Namirnica</th>
+          <td mat-cell *matCellDef="let item">
+            <span class="name">{{ item.ingredientName }}</span>
+            @if (item.category) {
+              <span class="category">{{ item.category }}</span>
+            }
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="brand">
+          <th mat-header-cell *matHeaderCellDef>Brend</th>
+          <td mat-cell *matCellDef="let item">{{ item.brand || '–' }}</td>
+        </ng-container>
+
+        <ng-container matColumnDef="quantity">
+          <th mat-header-cell *matHeaderCellDef>Količina</th>
+          <td mat-cell *matCellDef="let item">
+            {{ item.quantity !== null ? item.quantity + ' ' + item.unit : '–' }}
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="expiry">
+          <th mat-header-cell *matHeaderCellDef>Rok trajanja</th>
+          <td mat-cell *matCellDef="let item">
+            @if (item.expiryDate) {
+              <span [class.soon]="item.expiringSoon" [class.expired]="item.expired" class="date">
+                {{ item.expiryDate | date: 'dd.MM.yyyy.' }}
+                @if (item.expired) {
+                  (isteklo)
+                } @else if (item.expiringSoon) {
+                  (uskoro)
+                }
+              </span>
+            } @else {
+              –
+            }
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="actions">
+          <th mat-header-cell *matHeaderCellDef><span class="sr-only">Akcije</span></th>
+          <td mat-cell *matCellDef="let item" class="actions">
+            <button
+              mat-icon-button
+              type="button"
+              [attr.aria-label]="'Izmeni ' + item.ingredientName"
+              (click)="edit(item)"
+            >
+              <mat-icon>edit</mat-icon>
+            </button>
+            <button
+              mat-icon-button
+              type="button"
+              [attr.aria-label]="'Ukloni ' + item.ingredientName"
+              (click)="remove(item)"
+            >
+              <mat-icon>delete</mat-icon>
+            </button>
+          </td>
+        </ng-container>
+
+        <tr mat-header-row *matHeaderRowDef="columns"></tr>
+        <tr mat-row *matRowDef="let row; columns: columns"></tr>
+        <tr class="mat-row" *matNoDataRow>
+          <td class="no-data" [attr.colspan]="columns.length">
+            Nema namirnica koje odgovaraju pretrazi.
+          </td>
+        </tr>
+      </table>
+    </mat-card>
+  }
+</section>

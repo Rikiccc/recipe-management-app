@@ -1,0 +1,73 @@
+<h2 mat-dialog-title>{{ editing ? 'Izmena namirnice' : 'Nova namirnica' }}</h2>
+
+<mat-dialog-content>
+  <form [formGroup]="form" class="form" (ngSubmit)="save()">
+    <mat-form-field appearance="outline">
+      <mat-label>Namirnica</mat-label>
+      <input
+        matInput
+        formControlName="ingredient"
+        [matAutocomplete]="auto"
+        placeholder="Počnite da kucate naziv"
+        required
+      />
+      <mat-autocomplete
+        #auto="matAutocomplete"
+        [displayWith]="display"
+        (optionSelected)="onSelected($event)"
+      >
+        @for (option of options(); track option.id) {
+          <mat-option [value]="option">
+            {{ option.name }}
+            @if (option.category) {
+              <small class="category">{{ option.category }}</small>
+            }
+          </mat-option>
+        }
+      </mat-autocomplete>
+      <mat-error>Izaberite namirnicu iz liste.</mat-error>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Brend</mat-label>
+      <input matInput formControlName="brand" maxlength="100" placeholder="npr. Imlek" />
+    </mat-form-field>
+
+    <div class="row">
+      <mat-form-field appearance="outline">
+        <mat-label>Količina</mat-label>
+        <input matInput type="number" min="0" step="any" formControlName="quantity" />
+        <mat-error>Količina mora biti veća od nule.</mat-error>
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Jedinica</mat-label>
+        <mat-select formControlName="unit">
+          <mat-option [value]="null">–</mat-option>
+          @for (unit of unitOptions(); track unit) {
+            <mat-option [value]="unit">{{ unit }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    </div>
+    @if (form.hasError('unitRequired') && form.touched) {
+      <p class="field-error">Izaberite mernu jedinicu za unetu količinu.</p>
+    }
+
+    <mat-form-field appearance="outline">
+      <mat-label>Rok trajanja</mat-label>
+      <input matInput type="date" formControlName="expiryDate" />
+      <mat-hint>Nedelju dana pre isteka stiže obaveštenje.</mat-hint>
+    </mat-form-field>
+
+    @if (error(); as message) {
+      <p class="field-error" role="alert">{{ message }}</p>
+    }
+  </form>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-button type="button" mat-dialog-close>Otkaži</button>
+  <button mat-flat-button type="button" [disabled]="saving()" (click)="save()">
+    {{ editing ? 'Sačuvaj' : 'Dodaj' }}
+  </button>
+</mat-dialog-actions>
