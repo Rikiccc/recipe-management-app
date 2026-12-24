@@ -22,7 +22,7 @@ public class UserMapper {
                 user.getBiography(), recipeCount);
     }
 
-    private String imageUrl(User user) {
+    public String imageUrl(User user) {
         String path = user.getProfileImage();
         if (path == null || path.isBlank()) {
             return null;

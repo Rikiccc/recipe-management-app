@@ -66,6 +66,12 @@
             }
           </div>
 
+          <app-recipe-rating
+            [recipeId]="r.id"
+            [authorId]="r.authorId"
+            (changed)="onRated($event)"
+          />
+
           <ul class="meta">
             <li><mat-icon>schedule</mat-icon>Vreme pripreme: {{ preparationTime() }}</li>
             <li><mat-icon>group</mat-icon>Porcije: {{ r.servings }}</li>
@@ -114,6 +120,8 @@
           <p>{{ r.story }}</p>
         </section>
       }
+
+      <app-recipe-comments [recipeId]="r.id" />
     </article>
   }
 </div>

@@ -18,6 +18,7 @@ import com.bosanci.recipesbackend.model.RecipeIngredient;
 import com.bosanci.recipesbackend.model.RecipeSort;
 import com.bosanci.recipesbackend.model.User;
 import com.bosanci.recipesbackend.repository.FavoriteRecipeRepository;
+import com.bosanci.recipesbackend.repository.CommentRepository;
 import com.bosanci.recipesbackend.repository.RatingRepository;
 import com.bosanci.recipesbackend.repository.RatingRepository.RatingSummary;
 import com.bosanci.recipesbackend.repository.RecipeRepository;
@@ -57,6 +58,7 @@ public class RecipeService {
     private final RecipeRepository recipeRepository;
     private final RatingRepository ratingRepository;
     private final FavoriteRecipeRepository favoriteRepository;
+    private final CommentRepository commentRepository;
     private final UserRepository userRepository;
     private final GeocodingService geocodingService;
     private final AppProperties properties;
@@ -317,6 +319,7 @@ public class RecipeService {
         }
         ratingRepository.deleteByRecipeId(recipeId);
         favoriteRepository.deleteByRecipeId(recipeId);
+        commentRepository.deleteAllByRecipeId(recipeId);
         recipeRepository.delete(recipe);
     }
 
@@ -326,6 +329,7 @@ public class RecipeService {
                 .orElseThrow(() -> new ResourceNotFoundException("Recept", recipeId));
         ratingRepository.deleteByRecipeId(recipeId);
         favoriteRepository.deleteByRecipeId(recipeId);
+        commentRepository.deleteAllByRecipeId(recipeId);
         recipeRepository.delete(recipe);
     }
 

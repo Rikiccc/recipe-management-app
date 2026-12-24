@@ -6,7 +6,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { EMPTY, catchError, switchMap, tap } from 'rxjs';
 import { MatDialog } from '@angular/material/dialog';
 import { AuthService } from '../../../core/auth';
-import { RecipeDetail } from '../../../core/models';
+import { RatingSummary, RecipeDetail } from '../../../core/models';
 import { toErrorMessage } from '../../../core/services/api-error.util';
 import { RecipeService } from '../../../core/services/recipe.service';
 import { formatDuration } from '../../../shared/utils/duration';
@@ -67,6 +67,14 @@ export class RecipeDetails {
     const r = this.recipe();
     return r ? [r.mealType, r.dishType, r.dietType].filter((tag): tag is string => !!tag) : [];
   });
+
+  onRated(rating: RatingSummary): void {
+    this.recipe.update((recipe) =>
+      recipe
+        ? { ...recipe, averageRating: rating.averageRating, ratingCount: rating.ratingCount }
+        : recipe,
+    );
+  }
 
   readonly stars = computed(() => {
     const rating = this.recipe()?.averageRating ?? 0;

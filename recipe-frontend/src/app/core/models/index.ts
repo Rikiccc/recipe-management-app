@@ -1,10 +1,13 @@
 export * from './api-error';
 export * from './auth';
+export * from './comment';
 export * from './ingredient';
 export * from './lookup-item';
 export * from './page';
 export * from './preparation-method';
+export * from './rating';
 export * from './recipe';
 export * from './recipe-search';
 export * from './role';
-export * from './user';export * from './report';
+export * from './user';
+export * from './report';

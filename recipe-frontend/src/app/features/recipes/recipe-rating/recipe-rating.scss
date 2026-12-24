@@ -1,0 +1,44 @@
+.rate {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: 4px 0 12px;
+}
+
+.label {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.stars {
+  display: inline-flex;
+
+  button {
+    width: 36px;
+    height: 36px;
+    padding: 6px;
+  }
+
+  mat-icon {
+    color: #bdbdbd;
+
+    &.filled {
+      color: #f5a623;
+    }
+  }
+}
+
+.hint,
+.muted {
+  margin: 0;
+  font-size: 13px;
+  color: rgba(0, 0, 0, 0.6);
+}
+
+.error {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 13px;
+  color: #b3261e;
+}

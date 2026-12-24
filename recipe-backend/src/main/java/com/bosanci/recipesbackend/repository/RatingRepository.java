@@ -7,6 +7,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 public interface RatingRepository extends JpaRepository<Rating, Long> {
 
@@ -20,6 +21,8 @@ public interface RatingRepository extends JpaRepository<Rating, Long> {
     List<RatingSummary> summarize(@Param("recipeIds") Collection<Long> recipeIds);
 
     void deleteByRecipeId(Long recipeId);
+
+    Optional<Rating> findByRecipeIdAndUserId(Long recipeId, Long userId);
 
     interface RatingSummary {
         Long getRecipeId();

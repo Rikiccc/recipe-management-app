@@ -1,0 +1,157 @@
+<section class="comments" aria-labelledby="comments-title">
+  <header class="head">
+    <h2 id="comments-title">Komentari ({{ total() }})</h2>
+    <mat-button-toggle-group
+      [value]="sort()"
+      (change)="changeSort($event.value)"
+      aria-label="Sortiranje komentara"
+      hideSingleSelectionIndicator
+    >
+      @for (option of sortOptions; track option.value) {
+        <mat-button-toggle [value]="option.value">{{ option.label }}</mat-button-toggle>
+      }
+    </mat-button-toggle-group>
+  </header>
+
+  @if (loggedIn()) {
+    <div class="new">
+      <mat-form-field appearance="outline">
+        <mat-label>Napišite komentar</mat-label>
+        <textarea
+          matInput
+          [formControl]="newComment"
+          rows="3"
+          [maxlength]="maxLength"
+          placeholder="Kako vam se svideo recept? Imate savet ili pitanje?"
+        ></textarea>
+        <mat-hint align="end">{{ newComment.value.length }} / {{ maxLength }}</mat-hint>
+        <mat-error>Komentar ne može biti prazan.</mat-error>
+      </mat-form-field>
+      <div class="form-actions">
+        <button mat-flat-button type="button" [disabled]="busy()" (click)="post()">
+          Objavi komentar
+        </button>
+      </div>
+    </div>
+  } @else {
+    <p class="muted"><a routerLink="/auth/login">Prijavite se</a> da biste ostavili komentar.</p>
+  }
+
+  @if (loading() && !items().length) {
+    <div class="center"><mat-spinner diameter="32"></mat-spinner></div>
+  } @else if (error(); as message) {
+    <div class="notice" role="alert">
+      <span>{{ message }}</span>
+      <button mat-button type="button" (click)="load()">Pokušaj ponovo</button>
+    </div>
+  } @else if (!items().length) {
+    <p class="muted empty">Još nema komentara. Budite prvi koji će komentarisati!</p>
+  } @else {
+    <ng-container
+      *ngTemplateOutlet="thread; context: { $implicit: items(), depth: 0 }"
+    ></ng-container>
+  }
+</section>
+
+<ng-template #thread let-list let-depth="depth">
+  <ul class="list" [class.nested]="depth > 0" [class.flat]="depth > 3">
+    @for (comment of list; track comment.id) {
+      <li class="comment">
+        <div class="avatar" aria-hidden="true">
+          @if (comment.authorImageUrl) {
+            <img [src]="comment.authorImageUrl" alt="" />
+          } @else {
+            {{ comment.authorUsername.charAt(0).toUpperCase() }}
+          }
+        </div>
+        <div class="body">
+          <div class="meta">
+            <a class="author" [routerLink]="['/profile', comment.authorId]">{{
+              comment.authorUsername
+            }}</a>
+            <span class="date">{{ comment.createdAt | date: 'dd.MM.yyyy. HH:mm' }}</span>
+            @if (comment.edited) {
+              <span class="edited">(izmenjeno)</span>
+            }
+          </div>
+
+          @if (editingId() === comment.id) {
+            <div class="inline">
+              <mat-form-field appearance="outline">
+                <mat-label>Izmena komentara</mat-label>
+                <textarea matInput [formControl]="edit" rows="3" [maxlength]="maxLength"></textarea>
+                <mat-error>Komentar ne može biti prazan.</mat-error>
+              </mat-form-field>
+              <div class="form-actions">
+                <button mat-button type="button" (click)="cancel()">Otkaži</button>
+                <button
+                  mat-flat-button
+                  type="button"
+                  [disabled]="busy()"
+                  (click)="saveEdit(comment)"
+                >
+                  Sačuvaj
+                </button>
+              </div>
+            </div>
+          } @else {
+            <p class="text">{{ comment.text }}</p>
+          }
+
+          <div class="actions">
+            @if (loggedIn()) {
+              <button mat-button type="button" (click)="startReply(comment)">
+                <mat-icon>reply</mat-icon>
+                Odgovori
+              </button>
+            }
+            @if (canEdit(comment) && editingId() !== comment.id) {
+              <button mat-button type="button" (click)="startEdit(comment)">
+                <mat-icon>edit</mat-icon>
+                Izmeni
+              </button>
+            }
+            @if (canDelete(comment)) {
+              <button mat-button type="button" class="danger" (click)="remove(comment)">
+                <mat-icon>delete</mat-icon>
+                Obriši
+              </button>
+            }
+          </div>
+
+          @if (replyingTo() === comment.id) {
+            <div class="inline">
+              <mat-form-field appearance="outline">
+                <mat-label>Odgovor korisniku {{ comment.authorUsername }}</mat-label>
+                <textarea
+                  matInput
+                  [formControl]="reply"
+                  rows="2"
+                  [maxlength]="maxLength"
+                ></textarea>
+                <mat-error>Odgovor ne može biti prazan.</mat-error>
+              </mat-form-field>
+              <div class="form-actions">
+                <button mat-button type="button" (click)="cancel()">Otkaži</button>
+                <button
+                  mat-flat-button
+                  type="button"
+                  [disabled]="busy()"
+                  (click)="sendReply(comment)"
+                >
+                  Odgovori
+                </button>
+              </div>
+            </div>
+          }
+
+          @if (comment.replies.length) {
+            <ng-container
+              *ngTemplateOutlet="thread; context: { $implicit: comment.replies, depth: depth + 1 }"
+            ></ng-container>
+          }
+        </div>
+      </li>
+    }
+  </ul>
+</ng-template>
