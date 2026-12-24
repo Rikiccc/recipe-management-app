@@ -1,4 +1,14 @@
-import { AfterViewInit, Component, OnInit, ViewChild, inject } from '@angular/core';
+import {
+  AfterViewInit,
+  Component,
+  DestroyRef,
+  ElementRef,
+  OnInit,
+  ViewChild,
+  inject,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
 import { MatTableDataSource } from '@angular/material/table';
 import { MatSort } from '@angular/material/sort';
 import { MatPaginator } from '@angular/material/paginator';
@@ -37,6 +47,9 @@ export class Admin implements OnInit, AfterViewInit {
   private readonly categoryRequestService = inject(CategoryRequestService);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly tabs: LookupTab[] = [
     { key: 'meal-types', label: 'Tipovi obroka', singularLabel: 'tip obroka' },
@@ -62,6 +75,7 @@ export class Admin implements OnInit, AfterViewInit {
 
   @ViewChild(MatSort) sort!: MatSort;
   @ViewChild(MatPaginator) paginator!: MatPaginator;
+  @ViewChild('requestsSection') requestsSection?: ElementRef<HTMLElement>;
 
   get currentTab(): LookupTab {
     return this.tabs[this.selectedTabIndex];
@@ -78,6 +92,17 @@ export class Admin implements OnInit, AfterViewInit {
   ngAfterViewInit(): void {
     this.dataSource.sort = this.sort;
     this.dataSource.paginator = this.paginator;
+
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
+      if (params.get('section') !== 'requests') {
+        return;
+      }
+      setTimeout(() => {
+        this.loadCategoryRequests();
+        this.requestsSection?.nativeElement.scrollIntoView({ behavior: 'smooth' });
+        void this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
+      });
+    });
   }
 
   onTabChange(index: number): void {

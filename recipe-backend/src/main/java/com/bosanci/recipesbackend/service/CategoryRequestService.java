@@ -8,6 +8,7 @@ import com.bosanci.recipesbackend.exception.ResourceNotFoundException;
 import com.bosanci.recipesbackend.model.CategoryRequestStatus;
 import com.bosanci.recipesbackend.model.IngredientCategory;
 import com.bosanci.recipesbackend.model.IngredientCategoryRequest;
+import com.bosanci.recipesbackend.model.NotificationType;
 import com.bosanci.recipesbackend.model.User;
 import com.bosanci.recipesbackend.repository.IngredientCategoryRepository;
 import com.bosanci.recipesbackend.repository.IngredientCategoryRequestRepository;
@@ -27,6 +28,7 @@ public class CategoryRequestService {
     private final IngredientCategoryRequestRepository requestRepository;
     private final IngredientCategoryRepository categoryRepository;
     private final UserRepository userRepository;
+    private final NotificationService notificationService;
 
     public CategoryRequestDto createRequest(Long userId, CreateCategoryRequestDto dto) {
         User user = userRepository.findById(userId)
@@ -44,7 +46,14 @@ public class CategoryRequestService {
         req.setRequestedBy(user);
         req.setStatus(CategoryRequestStatus.PENDING);
 
-        return toDto(requestRepository.save(req));
+        IngredientCategoryRequest saved = requestRepository.save(req);
+        notificationService.notifyAdmins(
+                NotificationType.CATEGORY_REQUEST_SUBMITTED,
+                "Novi predlog kategorije",
+                "Korisnik " + user.getUsername() + " predlaže kategoriju „" + proposedName + "“.",
+                "/admin?section=requests",
+                userId);
+        return toDto(saved);
     }
 
     @Transactional(readOnly = true)
@@ -106,7 +115,39 @@ public class CategoryRequestService {
         }
 
         req.setResolvedAt(LocalDateTime.now());
-        return toDto(requestRepository.save(req));
+        IngredientCategoryRequest saved = requestRepository.save(req);
+        notifyRequester(saved);
+        return toDto(saved);
+    }
+
+    private void notifyRequester(IngredientCategoryRequest req) {
+        String proposal = "Vaš predlog kategorije „" + req.getProposedCategoryName() + "“";
+        NotificationType type;
+        String title;
+        String message;
+        switch (req.getStatus()) {
+            case APPROVED -> {
+                type = NotificationType.CATEGORY_REQUEST_APPROVED;
+                title = "Predlog kategorije je odobren";
+                message = proposal + " je odobren.";
+            }
+            case REJECTED -> {
+                type = NotificationType.CATEGORY_REQUEST_REJECTED;
+                title = "Predlog kategorije je odbijen";
+                message = proposal + " je odbijen. Razlog: " + req.getAdminComment();
+            }
+            case REASSIGNED -> {
+                type = NotificationType.CATEGORY_REQUEST_REASSIGNED;
+                title = "Dodeljena je postojeća kategorija";
+                message = proposal + " nije dodat. Koristite postojeću kategoriju „"
+                        + req.getAssignedCategory().getName() + "“.";
+            }
+            default -> {
+                return;
+            }
+        }
+        // Korisnik nema stranicu sa svojim predlozima, pa notifikacija nema link.
+        notificationService.notify(req.getRequestedBy(), type, title, message, null);
     }
 
     private CategoryRequestDto toDto(IngredientCategoryRequest req) {

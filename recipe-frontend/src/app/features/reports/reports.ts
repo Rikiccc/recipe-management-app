@@ -1,4 +1,7 @@
-import { Component, afterNextRender, inject, signal } from '@angular/core';
+import { Component, DestroyRef, afterNextRender, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
+import { Subscription } from 'rxjs';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { PageEvent } from '@angular/material/paginator';
@@ -39,6 +42,10 @@ export class Reports {
   private readonly reportService = inject(ReportService);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+  private loadSub?: Subscription;
 
   readonly filters: { value: StatusFilter; label: string }[] = [
     { value: 'ALL', label: 'Sve' },
@@ -57,9 +64,52 @@ export class Reports {
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
   readonly withdrawingId = signal<number | null>(null);
+  /** Prikazuje se samo prijava otvorena iz notifikacije. */
+  readonly single = signal(false);
 
   constructor() {
-    afterNextRender(() => this.load());
+    afterNextRender(() => {
+      let first = true;
+      this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
+        const id = Number(params.get('report'));
+        if (id) {
+          this.showReport(id);
+          // Parametar se uklanja da bi klik na istu notifikaciju ponovo osvežio prikaz.
+          void this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
+        } else if (first) {
+          this.load();
+        }
+        first = false;
+      });
+    });
+  }
+
+  showAll(): void {
+    this.filter.set('ALL');
+    this.page.set(0);
+    this.load();
+  }
+
+  private showReport(id: number): void {
+    this.loadSub?.unsubscribe();
+    this.filter.set('ALL');
+    this.page.set(0);
+    this.single.set(true);
+    this.loading.set(true);
+    this.error.set(null);
+    this.reports.set([]);
+
+    this.loadSub = this.reportService.getMineById(id).subscribe({
+      next: (report) => {
+        this.reports.set([report]);
+        this.total.set(1);
+        this.loading.set(false);
+      },
+      error: (err: unknown) => {
+        this.error.set(toErrorMessage(err));
+        this.loading.set(false);
+      },
+    });
   }
 
   statusLabel(status: ReportStatus): string {
@@ -87,11 +137,13 @@ export class Reports {
   }
 
   load(): void {
+    this.loadSub?.unsubscribe();
+    this.single.set(false);
     this.loading.set(true);
     this.error.set(null);
     const status = this.filter() === 'ALL' ? undefined : (this.filter() as ReportStatus);
 
-    this.reportService.getMine(this.page(), this.size(), status).subscribe({
+    this.loadSub = this.reportService.getMine(this.page(), this.size(), status).subscribe({
       next: (result) => {
         this.reports.set(result.content);
         this.total.set(result.totalElements);

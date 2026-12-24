@@ -37,6 +37,7 @@ export class Notifications implements OnInit, OnDestroy {
   protected readonly updatingIds = signal<Set<number>>(new Set());
 
   private incomingSub?: Subscription;
+  private reconnectedSub?: Subscription;
   private listSub?: Subscription;
 
   ngOnInit(): void {
@@ -46,6 +47,10 @@ export class Notifications implements OnInit, OnDestroy {
 
     this.loadNotifications();
     this.notificationService.refreshUnreadCount();
+
+    this.reconnectedSub = this.notificationService.reconnected$.subscribe(() =>
+      this.loadNotifications(),
+    );
 
     this.incomingSub = this.notificationService.incoming$.subscribe((incoming) => {
       const currentStatus = this.statusFilter();
@@ -67,6 +72,7 @@ export class Notifications implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.incomingSub?.unsubscribe();
+    this.reconnectedSub?.unsubscribe();
     this.listSub?.unsubscribe();
   }
 

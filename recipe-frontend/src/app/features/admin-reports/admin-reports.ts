@@ -1,4 +1,6 @@
-import { Component, afterNextRender, inject, signal } from '@angular/core';
+import { Component, DestroyRef, afterNextRender, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { PageEvent } from '@angular/material/paginator';
 import { AdminReport, ReportScope, ReportStatus, ReportTargetType } from '../../core/models';
@@ -16,6 +18,9 @@ import { ReportReviewDialog } from './report-review-dialog/report-review-dialog'
 export class AdminReports {
   protected readonly reportService = inject(AdminReportService);
   private readonly dialog = inject(MatDialog);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly scopes: { value: ReportScope; label: string }[] = [
     { value: 'ACTIVE', label: 'Aktivne' },
@@ -36,8 +41,20 @@ export class AdminReports {
 
   constructor() {
     afterNextRender(() => {
-      this.load();
-      this.reportService.refreshActiveCount();
+      let first = true;
+      this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
+        const id = Number(params.get('report'));
+        if (id || first) {
+          this.load();
+          this.reportService.refreshActiveCount();
+        }
+        first = false;
+        if (id) {
+          this.dialog.closeAll();
+          this.openById(id);
+          void this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
+        }
+      });
     });
   }
 
@@ -78,11 +95,15 @@ export class AdminReports {
   }
 
   open(report: AdminReport): void {
+    this.openById(report.id);
+  }
+
+  private openById(id: number): void {
     this.dialog
       .open<ReportReviewDialog, number, boolean>(ReportReviewDialog, {
         width: '640px',
         maxWidth: '95vw',
-        data: report.id,
+        data: id,
       })
       .afterClosed()
       .subscribe((changed) => {

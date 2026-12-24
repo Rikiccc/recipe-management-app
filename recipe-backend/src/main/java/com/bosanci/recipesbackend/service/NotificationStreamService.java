@@ -25,9 +25,11 @@ public class NotificationStreamService {
 
     public SseEmitter subscribe(Long userId) {
         SseEmitter emitter = new SseEmitter(STREAM_TIMEOUT_MS);
-        CopyOnWriteArrayList<SseEmitter> emitters =
-                emittersByUser.computeIfAbsent(userId, key -> new CopyOnWriteArrayList<>());
-        emitters.add(emitter);
+        emittersByUser.compute(userId, (key, list) -> {
+            CopyOnWriteArrayList<SseEmitter> emitters = list != null ? list : new CopyOnWriteArrayList<>();
+            emitters.add(emitter);
+            return emitters;
+        });
 
         emitter.onCompletion(() -> removeEmitter(userId, emitter));
         emitter.onTimeout(() -> removeEmitter(userId, emitter));

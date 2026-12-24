@@ -7,6 +7,7 @@ import com.bosanci.recipesbackend.exception.BadRequestException;
 import com.bosanci.recipesbackend.exception.ForbiddenException;
 import com.bosanci.recipesbackend.exception.ResourceNotFoundException;
 import com.bosanci.recipesbackend.model.ContentReport;
+import com.bosanci.recipesbackend.model.NotificationType;
 import com.bosanci.recipesbackend.model.Recipe;
 import com.bosanci.recipesbackend.model.ReportStatus;
 import com.bosanci.recipesbackend.model.ReportTargetType;
@@ -32,6 +33,7 @@ public class ContentReportService {
     private final ContentReportRepository reportRepository;
     private final RecipeRepository recipeRepository;
     private final UserRepository userRepository;
+    private final NotificationService notificationService;
 
     public ReportDto create(Long userId, CreateReportRequest request) {
         User reporter = userRepository.findById(userId)
@@ -53,7 +55,14 @@ public class ContentReportService {
         report.setReporter(reporter);
         report.setStatus(ReportStatus.NEW);
 
-        return toDto(reportRepository.save(report));
+        ContentReport saved = reportRepository.save(report);
+        notificationService.notifyAdmins(
+                NotificationType.REPORT_SUBMITTED,
+                "Nova prijava sadržaja",
+                "Korisnik " + reporter.getUsername() + " je prijavio „" + targetTitle + "“.",
+                "/admin/reports?report=" + saved.getId(),
+                userId);
+        return toDto(saved);
     }
 
     @Transactional(readOnly = true)
@@ -63,6 +72,14 @@ public class ContentReportService {
                 ? reportRepository.findByReporterIdOrderByCreatedAtDesc(userId, pageRequest)
                 : reportRepository.findByReporterIdAndStatusOrderByCreatedAtDesc(userId, status, pageRequest);
         return PageResponse.of(reports, list -> list.stream().map(this::toDto).toList());
+    }
+
+    @Transactional(readOnly = true)
+    public ReportDto getMyReport(Long userId, Long reportId) {
+        ContentReport report = reportRepository.findById(reportId)
+                .filter(found -> found.getReporter().getId().equals(userId))
+                .orElseThrow(() -> new ResourceNotFoundException("Prijava nije pronađena."));
+        return toDto(report);
     }
 
     public ReportDto withdraw(Long userId, Long reportId) {
