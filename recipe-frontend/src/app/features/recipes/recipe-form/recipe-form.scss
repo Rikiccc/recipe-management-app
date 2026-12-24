@@ -99,6 +99,69 @@ mat-option.branded {
   padding: 8px 16px 0;
 }
 
+.step-photos {
+  margin-top: 8px;
+  padding: 12px;
+  border: 2px dashed #c9b8a8;
+  border-radius: 12px;
+  transition: background 0.2s ease;
+
+  &.over {
+    background: #fbe9e7;
+    border-color: #8d6e63;
+  }
+}
+
+.step-photos-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.photo-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    position: relative;
+  }
+
+  img {
+    display: block;
+    width: 120px;
+    height: 90px;
+    object-fit: cover;
+    border-radius: 8px;
+  }
+
+  button {
+    position: absolute;
+    top: -8px;
+    right: -8px;
+    width: 28px;
+    height: 28px;
+    --mat-fab-small-container-shape: 50%;
+
+    mat-icon {
+      font-size: 16px;
+      width: 16px;
+      height: 16px;
+    }
+  }
+}
+
+.photo-hint {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: rgba(0, 0, 0, 0.55);
+}
+
 .step-head {
   display: flex;
   align-items: center;

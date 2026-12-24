@@ -18,6 +18,24 @@ export interface RecipeMapItem {
   mainImageUrl: string | null;
   averageRating: number | null;
   ratingCount: number;
+  mealType: string | null;
+  preparationTimeMinutes: number | null;
+}
+
+export interface RecipeMapFilters {
+  dishType?: string;
+  mealType?: string;
+  country?: string;
+  region?: string;
+  maxPrepTime?: number | null;
+  minRating?: number | null;
+}
+
+export interface RecipeMapFilterOptions {
+  dishTypes: string[];
+  mealTypes: string[];
+  countries: string[];
+  regions: string[];
 }
 
 export interface MapRecipeCluster {

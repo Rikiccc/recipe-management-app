@@ -21,7 +21,7 @@ public interface RecipeRepository extends JpaRepository<Recipe, Long>, JpaSpecif
     @EntityGraph(attributePaths = {"author", "mealType", "dishType", "dietType"})
     Page<Recipe> findAllBy(Pageable pageable);
 
-    @EntityGraph(attributePaths = {"author", "dishType"})
+    @EntityGraph(attributePaths = {"author", "dishType", "mealType"})
     @Query("select r from Recipe r order by r.createdAt desc, r.id desc")
     List<Recipe> findAllForMap();
 

@@ -14,16 +14,18 @@ import { MatAutocompleteSelectedEvent } from '@angular/material/autocomplete';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Observable, catchError, filter, forkJoin, of, switchMap } from 'rxjs';
+import { Observable, catchError, concatMap, filter, forkJoin, from, map, of, switchMap, toArray } from 'rxjs';
 import { AuthService } from '../../../core/auth';
 import {
   ApiError,
   Ingredient,
   LookupData,
-  METHODS_WITHOUT_REQUIRED_DURATION,
+  MAX_STEP_PHOTOS,
   PREPARATION_METHODS,
+  PreparationMethod,
   RecipeDetail,
   RecipeRequest,
+  isDurationRequired,
 } from '../../../core/models';
 import { toErrorMessage } from '../../../core/services/api-error.util';
 import { IngredientService } from '../../../core/services/ingredient.service';
@@ -40,11 +42,20 @@ type IngredientRow = FormGroup<{
   unit: FormControl<string | null>;
 }>;
 
+/** Photograph of a step: already uploaded (url) or chosen but not uploaded yet (file). */
+interface StepPhoto {
+  url: string | null;
+  file: File | null;
+  preview: string;
+}
+
 type StepRow = FormGroup<{
   title: FormControl<string>;
   description: FormControl<string>;
-  preparationMethod: FormControl<string>;
+  preparationMethod: FormControl<PreparationMethod | ''>;
   durationMinutes: FormControl<number | null>;
+  photos: FormControl<StepPhoto[]>;
+  photoError: FormControl<string | null>;
 }>;
 
 const UNITS = ['g', 'kg', 'ml', 'l', 'kom', 'kašika', 'kašičica', 'šolja', 'prstohvat'];
@@ -78,10 +89,6 @@ function noDuplicateIngredients(array: AbstractControl): ValidationErrors | null
   return null;
 }
 
-function durationRequired(method: string): boolean {
-  return !!method && !METHODS_WITHOUT_REQUIRED_DURATION.includes(method);
-}
-
 @Component({
   selector: 'app-recipe-form',
   standalone: false,
@@ -102,6 +109,7 @@ export class RecipeForm {
 
   readonly methods = PREPARATION_METHODS;
   readonly units = UNITS;
+  readonly maxStepPhotos = MAX_STEP_PHOTOS;
 
   readonly recipeId = signal<number | null>(null);
   readonly isEdit = computed(() => this.recipeId() !== null);
@@ -119,6 +127,7 @@ export class RecipeForm {
   readonly imagePreview = signal<string | null>(null);
   readonly imageError = signal<string | null>(null);
   readonly dragOver = signal(false);
+  readonly dragOverStep = signal<StepRow | null>(null);
 
   readonly basics = this.fb.nonNullable.group({
     name: ['', [Validators.required, Validators.maxLength(150)]],
@@ -176,7 +185,10 @@ export class RecipeForm {
       .pipe(takeUntilDestroyed())
       .subscribe(() => this.refreshSelectedIngredients());
 
-    this.destroyRef.onDestroy(() => this.revokePreview());
+    this.destroyRef.onDestroy(() => {
+      this.revokePreview();
+      this.steps.controls.forEach((step) => this.revokeStepPreviews(step.controls.photos.value));
+    });
 
     afterNextRender(() => this.load());
   }
@@ -262,19 +274,28 @@ export class RecipeForm {
   addStep(
     title = '',
     description = '',
-    preparationMethod = '',
+    preparationMethod: PreparationMethod | '' = '',
     durationMinutes: number | null = null,
+    photoUrls: string[] = [],
   ): void {
     const group: StepRow = this.fb.nonNullable.group({
       title: [title, Validators.maxLength(150)],
       description: [description, [Validators.required, Validators.maxLength(2000)]],
-      preparationMethod: [preparationMethod, Validators.required],
+      preparationMethod: this.fb.nonNullable.control<PreparationMethod | ''>(
+        preparationMethod,
+        Validators.required,
+      ),
       durationMinutes: this.fb.control<number | null>(durationMinutes),
+      photos: this.fb.nonNullable.control<StepPhoto[]>(
+        photoUrls.map((url) => ({ url, file: null, preview: url })),
+      ),
+      photoError: this.fb.control<string | null>(null),
     });
+    // Conditional validator: the duration is required unless the type is "no heat treatment" or "other".
     const applyDurationRule = (method: string) => {
       const duration = group.controls.durationMinutes;
       const rules = [Validators.min(1), Validators.max(10080)];
-      duration.setValidators(durationRequired(method) ? [Validators.required, ...rules] : rules);
+      duration.setValidators(isDurationRequired(method) ? [Validators.required, ...rules] : rules);
       duration.updateValueAndValidity({ emitEvent: false });
     };
     applyDurationRule(preparationMethod);
@@ -285,10 +306,11 @@ export class RecipeForm {
   }
 
   isDurationRequired(step: StepRow): boolean {
-    return durationRequired(step.controls.preparationMethod.value);
+    return isDurationRequired(step.controls.preparationMethod.value);
   }
 
   removeStep(index: number): void {
+    this.revokeStepPreviews(this.steps.at(index).controls.photos.value);
     this.steps.removeAt(index);
   }
 
@@ -327,6 +349,39 @@ export class RecipeForm {
     if (file) {
       this.selectImage(file);
     }
+  }
+
+  onStepPhotosSelected(step: StepRow, event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.addStepPhotos(step, Array.from(input.files ?? []));
+    input.value = '';
+  }
+
+  onStepDragOver(step: StepRow, event: DragEvent): void {
+    event.preventDefault();
+    this.dragOverStep.set(step);
+  }
+
+  onStepDragLeave(step: StepRow): void {
+    if (this.dragOverStep() === step) {
+      this.dragOverStep.set(null);
+    }
+  }
+
+  onStepDrop(step: StepRow, event: DragEvent): void {
+    event.preventDefault();
+    this.dragOverStep.set(null);
+    this.addStepPhotos(step, Array.from(event.dataTransfer?.files ?? []));
+  }
+
+  removeStepPhoto(step: StepRow, index: number): void {
+    const photos = step.controls.photos.value;
+    const removed = photos[index];
+    if (removed?.file) {
+      URL.revokeObjectURL(removed.preview);
+    }
+    step.controls.photos.setValue(photos.filter((_, i) => i !== index));
+    step.controls.photoError.setValue(null);
   }
 
   clearImage(): void {
@@ -395,7 +450,14 @@ export class RecipeForm {
     const save$: Observable<RecipeDetail> = id
       ? this.recipeService.update(id, request)
       : this.recipeService.create(request);
+    // Photographs can only be uploaded once the recipe (and so its steps) exists.
+    const stepUploads = this.steps.controls.flatMap((step, index) =>
+      step.controls.photos.value
+        .filter((photo) => photo.file)
+        .map((photo) => ({ stepNumber: index + 1, file: photo.file as File })),
+    );
     let imageFailed: string | null = null;
+    let photosFailed = 0;
 
     save$
       .pipe(
@@ -411,16 +473,32 @@ export class RecipeForm {
             }),
           );
         }),
+        switchMap((recipe) =>
+          from(stepUploads).pipe(
+            concatMap((upload) =>
+              this.recipeService.uploadStepPhoto(recipe.id, upload.stepNumber, upload.file).pipe(
+                catchError(() => {
+                  photosFailed++;
+                  return of(null);
+                }),
+              ),
+            ),
+            toArray(),
+            map(() => recipe),
+          ),
+        ),
       )
       .subscribe({
         next: (recipe) => {
           this.saving.set(false);
           const message = imageFailed
             ? `Recept je sačuvan, ali slika nije otpremljena: ${imageFailed}`
-            : id
+            : photosFailed
+              ? `Recept je sačuvan, ali ${photosFailed} fotografija koraka nije otpremljeno.`
+              : id
               ? 'Izmene su sačuvane.'
               : 'Recept je objavljen.';
-          this.snackBar.open(message, 'U redu', { duration: imageFailed ? 6000 : 3000 });
+          this.snackBar.open(message, 'U redu', { duration: imageFailed || photosFailed ? 6000 : 3000 });
           void this.router.navigate(['/recipes', recipe.id]);
         },
         error: (err: unknown) => {
@@ -456,8 +534,11 @@ export class RecipeForm {
         return {
           title: text(value.title),
           description: value.description.trim(),
-          preparationMethod: value.preparationMethod,
+          preparationMethod: value.preparationMethod as PreparationMethod,
           durationMinutes: value.durationMinutes,
+          photoUrls: value.photos
+            .map((photo) => photo.url)
+            .filter((url): url is string => url !== null),
         };
       }),
       story: text(media.story),
@@ -500,6 +581,7 @@ export class RecipeForm {
       this.addIngredient(ingredient, line.quantity, line.unit);
     }
 
+    this.steps.controls.forEach((step) => this.revokeStepPreviews(step.controls.photos.value));
     this.steps.clear();
     for (const step of recipe.steps) {
       this.addStep(
@@ -507,6 +589,7 @@ export class RecipeForm {
         step.description,
         step.preparationMethod ?? '',
         step.durationMinutes,
+        step.photoUrls ?? [],
       );
     }
     this.currentImageUrl.set(recipe.mainImageUrl);
@@ -534,6 +617,28 @@ export class RecipeForm {
     this.revokePreview();
     this.imageFile.set(file);
     this.imagePreview.set(URL.createObjectURL(file));
+  }
+
+  private addStepPhotos(step: StepRow, files: File[]): void {
+    const photos = [...step.controls.photos.value];
+    let error: string | null = null;
+    for (const file of files) {
+      if (!file.type.startsWith('image/')) {
+        error = 'Izaberite sliku (JPG, PNG, WEBP ili GIF).';
+      } else if (file.size > MAX_IMAGE_BYTES) {
+        error = 'Svaka fotografija može imati najviše 3 MB.';
+      } else if (photos.length >= MAX_STEP_PHOTOS) {
+        error = `Korak može imati najviše ${MAX_STEP_PHOTOS} fotografija.`;
+      } else {
+        photos.push({ url: null, file, preview: URL.createObjectURL(file) });
+      }
+    }
+    step.controls.photos.setValue(photos);
+    step.controls.photoError.setValue(error);
+  }
+
+  private revokeStepPreviews(photos: StepPhoto[]): void {
+    photos.filter((photo) => photo.file).forEach((photo) => URL.revokeObjectURL(photo.preview));
   }
 
   private revokePreview(): void {

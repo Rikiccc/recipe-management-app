@@ -25,12 +25,14 @@ import com.bosanci.recipesbackend.repository.RecipeRepository;
 import com.bosanci.recipesbackend.repository.RecipeSpecifications;
 import com.bosanci.recipesbackend.repository.UserRepository;
 import com.bosanci.recipesbackend.service.GeocodingService.Coordinates;
+import com.bosanci.recipesbackend.dto.RecipeMapFilterOptionsDto;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -40,6 +42,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.text.Collator;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -82,9 +88,23 @@ public class RecipeService {
     }
 
     public List<RecipeMapItemDto> getRecipesForMap(String mode) {
-        String normalizedMode = (mode == null || mode.isBlank()) ? "ORIGIN" : mode.trim().toUpperCase();
-        if (!"ORIGIN".equals(normalizedMode) && !"AUTHOR".equals(normalizedMode)) {
-            throw new BadRequestException("Nepoznat režim prikaza mape. Dozvoljene vrednosti su ORIGIN i AUTHOR.");
+        return getRecipesForMap(mode, null, null, null, null, null, null);
+    }
+
+    public List<RecipeMapItemDto> getRecipesForMap(String mode,
+                                                   String dishType,
+                                                   String mealType,
+                                                   String country,
+                                                   String region,
+                                                   Integer maxPrepTime,
+                                                   Double minRating) {
+        String normalizedMode = normalizeMapMode(mode);
+
+        if (maxPrepTime != null && maxPrepTime <= 0) {
+            throw new BadRequestException("Maksimalno vreme pripreme mora biti pozitivan broj.");
+        }
+        if (minRating != null && (minRating < 1.0 || minRating > 5.0)) {
+            throw new BadRequestException("Minimalna ocena mora biti između 1 i 5.");
         }
 
         List<Recipe> recipes = recipeRepository.findAllForMap();
@@ -108,6 +128,7 @@ public class RecipeService {
             Double latitude;
             Double longitude;
             String locationLabel;
+            String regionToMatch;
 
             if ("AUTHOR".equals(normalizedMode)) {
                 if (author == null || author.getRegionLatitude() == null || author.getRegionLongitude() == null) {
@@ -116,6 +137,7 @@ public class RecipeService {
                 latitude = author.getRegionLatitude();
                 longitude = author.getRegionLongitude();
                 locationLabel = author.getRegion();
+                regionToMatch = author.getRegion();
             } else {
                 if (recipe.getOriginLatitude() == null || recipe.getOriginLongitude() == null) {
                     continue;
@@ -123,18 +145,43 @@ public class RecipeService {
                 latitude = recipe.getOriginLatitude();
                 longitude = recipe.getOriginLongitude();
                 locationLabel = buildOriginLabel(recipe);
+                regionToMatch = recipe.getOriginRegion();
+            }
+
+            String recipeDishType = recipe.getDishType() != null ? recipe.getDishType().getName() : null;
+            String recipeMealType = recipe.getMealType() != null ? recipe.getMealType().getName() : null;
+
+            if (!matchesExactIgnoreCase(recipeDishType, dishType)) {
+                continue;
+            }
+            if (!matchesExactIgnoreCase(recipeMealType, mealType)) {
+                continue;
+            }
+            if (!matchesContainsIgnoreCase(recipe.getOriginCountry(), country)) {
+                continue;
+            }
+            if (!matchesContainsIgnoreCase(regionToMatch, region)) {
+                continue;
+            }
+            if (maxPrepTime != null
+                    && (recipe.getPreparationTimeMinutes() == null || recipe.getPreparationTimeMinutes() > maxPrepTime)) {
+                continue;
             }
 
             RatingSummary rating = ratingsByRecipeId.get(recipe.getId());
             Double averageRating = rating == null ? null : Math.round(rating.getAverageScore() * 10.0) / 10.0;
             long ratingCount = rating == null ? 0 : rating.getRatingCount();
 
+            if (minRating != null && (averageRating == null || ratingCount == 0 || averageRating < minRating)) {
+                continue;
+            }
+
             result.add(new RecipeMapItemDto(
                     recipe.getId(),
                     recipe.getName(),
                     author != null ? author.getId() : null,
                     author != null ? author.getUsername() : null,
-                    recipe.getDishType() != null ? recipe.getDishType().getName() : null,
+                    recipeDishType,
                     recipe.getOriginCountry(),
                     recipe.getOriginRegion(),
                     recipe.getOriginCity(),
@@ -144,11 +191,87 @@ public class RecipeService {
                     longitude,
                     publicUrl(recipe.getMainImageUrl()),
                     averageRating,
-                    ratingCount
+                    ratingCount,
+                    recipeMealType,
+                    recipe.getPreparationTimeMinutes()
             ));
         }
 
         return result;
+    }
+
+    public RecipeMapFilterOptionsDto getMapFilterOptions(String mode) {
+        String normalizedMode = normalizeMapMode(mode);
+        List<Recipe> recipes = recipeRepository.findAllForMap();
+
+        Set<String> dishTypes = new HashSet<>();
+        Set<String> mealTypes = new HashSet<>();
+        Set<String> countries = new HashSet<>();
+        Set<String> regions = new HashSet<>();
+
+        for (Recipe recipe : recipes) {
+            User author = recipe.getAuthor();
+            boolean hasCoords = "AUTHOR".equals(normalizedMode)
+                    ? (author != null && author.getRegionLatitude() != null && author.getRegionLongitude() != null)
+                    : (recipe.getOriginLatitude() != null && recipe.getOriginLongitude() != null);
+            if (!hasCoords) {
+                continue;
+            }
+
+            if (recipe.getDishType() != null) {
+                addIfNotBlank(dishTypes, recipe.getDishType().getName());
+            }
+            if (recipe.getMealType() != null) {
+                addIfNotBlank(mealTypes, recipe.getMealType().getName());
+            }
+            addIfNotBlank(countries, recipe.getOriginCountry());
+            addIfNotBlank(regions, "AUTHOR".equals(normalizedMode)
+                    ? (author != null ? author.getRegion() : null)
+                    : recipe.getOriginRegion());
+        }
+
+        return new RecipeMapFilterOptionsDto(
+                sortSerbian(dishTypes),
+                sortSerbian(mealTypes),
+                sortSerbian(countries),
+                sortSerbian(regions)
+        );
+    }
+
+    private String normalizeMapMode(String mode) {
+        String normalizedMode = (mode == null || mode.isBlank()) ? "ORIGIN" : mode.trim().toUpperCase(Locale.ROOT);
+        if (!"ORIGIN".equals(normalizedMode) && !"AUTHOR".equals(normalizedMode)) {
+            throw new BadRequestException("Nepoznat režim prikaza mape. Dozvoljene vrednosti su ORIGIN i AUTHOR.");
+        }
+        return normalizedMode;
+    }
+
+    private boolean matchesExactIgnoreCase(String actual, String filter) {
+        if (filter == null || filter.isBlank()) {
+            return true;
+        }
+        return actual != null && actual.trim().equalsIgnoreCase(filter.trim());
+    }
+
+    private boolean matchesContainsIgnoreCase(String actual, String filter) {
+        if (filter == null || filter.isBlank()) {
+            return true;
+        }
+        return actual != null && actual.trim().toLowerCase(Locale.ROOT)
+                .contains(filter.trim().toLowerCase(Locale.ROOT));
+    }
+
+    private void addIfNotBlank(Set<String> target, String value) {
+        if (value != null && !value.isBlank()) {
+            target.add(value.trim());
+        }
+    }
+
+    private List<String> sortSerbian(Set<String> values) {
+        Collator collator = Collator.getInstance(Locale.forLanguageTag("sr-Latn-RS"));
+        List<String> sorted = new ArrayList<>(values);
+        sorted.sort(collator);
+        return sorted;
     }
 
     public Coordinates geocodeMapSearch(String query) {
@@ -281,7 +404,8 @@ public class RecipeService {
                 .toList();
         List<PreparationStepDto> steps = recipe.getSteps().stream()
                 .map(step -> new PreparationStepDto(step.getStepNumber(), step.getTitle(), step.getDescription(),
-                        step.getPreparationMethod(), step.getDurationMinutes()))
+                        step.getPreparationMethod(), step.getDurationMinutes(),
+                        step.getPhotoUrls().stream().map(this::publicUrl).toList()))
                 .toList();
 
         return new RecipeDetailDto(

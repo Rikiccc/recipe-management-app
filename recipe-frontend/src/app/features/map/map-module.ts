@@ -8,6 +8,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatSelectModule } from '@angular/material/select';
 import { SharedModule } from '../../shared/shared-module';
 import { MapRoutingModule } from './map-routing-module';
 import { Map } from './map';
@@ -27,6 +28,7 @@ import { Map } from './map';
     MatIconModule,
     MatInputModule,
     MatProgressSpinnerModule,
+    MatSelectModule,
   ],
 })
 export class MapModule {}

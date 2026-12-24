@@ -59,6 +59,41 @@
   color: rgba(0, 0, 0, 0.55);
 }
 
+.map-filters-panel {
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #faf7f3;
+  border: 1px solid #e6ddd2;
+}
+
+.filters-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+}
+
+.filters-footer {
+  margin-top: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+
+  button mat-icon {
+    margin-right: 6px;
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+  }
+}
+
+.filters-count {
+  font-size: 13px;
+  color: rgba(0, 0, 0, 0.72);
+}
+
 .map-error {
   padding: 12px 16px;
   margin-bottom: 12px;
@@ -88,6 +123,43 @@
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+.map-empty-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 900;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.map-empty-card {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 20px 24px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+  text-align: center;
+
+  mat-icon {
+    font-size: 36px;
+    width: 36px;
+    height: 36px;
+    color: #8b4513;
+  }
+
+  p {
+    margin: 0;
+    font-size: 14px;
+    color: #3a2618;
+  }
 }
 
 .map-zoom-status {

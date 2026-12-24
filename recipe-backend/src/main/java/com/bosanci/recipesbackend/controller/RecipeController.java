@@ -12,6 +12,7 @@ import com.bosanci.recipesbackend.service.GeocodingService.Coordinates;
 import com.bosanci.recipesbackend.service.FavoriteService;
 import com.bosanci.recipesbackend.service.RecipeManagementService;
 import com.bosanci.recipesbackend.service.RecipeService;
+import com.bosanci.recipesbackend.dto.RecipeMapFilterOptionsDto;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -70,8 +71,21 @@ public class RecipeController {
     }
 
     @GetMapping("/map")
-    public List<RecipeMapItemDto> getForMap(@RequestParam(defaultValue = "ORIGIN") String mode) {
-        return recipeService.getRecipesForMap(mode);
+    public List<RecipeMapItemDto> getForMap(
+            @RequestParam(defaultValue = "ORIGIN") String mode,
+            @RequestParam(required = false) String dishType,
+            @RequestParam(required = false) String mealType,
+            @RequestParam(required = false) String country,
+            @RequestParam(required = false) String region,
+            @RequestParam(required = false) Integer maxPrepTime,
+            @RequestParam(required = false) Double minRating) {
+        return recipeService.getRecipesForMap(mode, dishType, mealType, country, region, maxPrepTime, minRating);
+    }
+
+    @GetMapping("/map/filters")
+    public RecipeMapFilterOptionsDto getMapFilterOptions(
+            @RequestParam(defaultValue = "ORIGIN") String mode) {
+        return recipeService.getMapFilterOptions(mode);
     }
 
     @GetMapping("/map/geocode")
@@ -100,6 +114,13 @@ public class RecipeController {
     public RecipeDetailDto updateImage(@PathVariable Long id, @RequestParam("file") MultipartFile file,
                                        @AuthenticationPrincipal AuthenticatedUser user) {
         return recipeManagementService.updateImage(id, file, user.id());
+    }
+
+    @PostMapping(value = "/{id}/steps/{stepNumber}/photos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public RecipeDetailDto addStepPhoto(@PathVariable Long id, @PathVariable int stepNumber,
+                                        @RequestParam("file") MultipartFile file,
+                                        @AuthenticationPrincipal AuthenticatedUser user) {
+        return recipeManagementService.addStepPhoto(id, stepNumber, file, user.id());
     }
 
     /** Marks the recipe as a favorite of the logged-in user. */

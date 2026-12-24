@@ -25,6 +25,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -48,6 +49,8 @@ public class RecipeManagementService {
     private final GeocodingService geocodingService;
     private final FileStorageService fileStorageService;
 
+    private static final int MAX_STEP_PHOTOS = 5;
+
     public RecipeDetailDto create(RecipeRequest request, Long userId) {
         User author = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Korisnik", userId));
@@ -59,7 +62,25 @@ public class RecipeManagementService {
 
     public RecipeDetailDto update(Long recipeId, RecipeRequest request, Long userId) {
         Recipe recipe = findOwnRecipe(recipeId, userId);
+        Set<String> previousPhotos = stepPhotos(recipe);
         apply(recipe, request);
+        recipeRepository.save(recipe);
+        previousPhotos.removeAll(stepPhotos(recipe));
+        previousPhotos.forEach(fileStorageService::delete);
+        return recipeService.getById(recipeId);
+    }
+
+    /** Adds one photograph to the step with the given number (steps are saved with the recipe first). */
+    public RecipeDetailDto addStepPhoto(Long recipeId, int stepNumber, MultipartFile file, Long userId) {
+        Recipe recipe = findOwnRecipe(recipeId, userId);
+        PreparationStep step = recipe.getSteps().stream()
+                .filter(candidate -> candidate.getStepNumber() == stepNumber)
+                .findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException("Korak " + stepNumber + " ne postoji u ovom receptu."));
+        if (step.getPhotoUrls().size() >= MAX_STEP_PHOTOS) {
+            throw new BadRequestException("Korak može imati najviše " + MAX_STEP_PHOTOS + " fotografija.");
+        }
+        step.getPhotoUrls().add(fileStorageService.saveStepPhoto(file, recipeId));
         recipeRepository.save(recipe);
         return recipeService.getById(recipeId);
     }
@@ -164,7 +185,21 @@ public class RecipeManagementService {
         recipe.getAllergens().addAll(allergens);
     }
 
+    private Set<String> stepPhotos(Recipe recipe) {
+        return recipe.getSteps().stream()
+                .flatMap(step -> step.getPhotoUrls().stream())
+                .filter(fileStorageService::isUploadedStepPhoto)
+                .collect(Collectors.toCollection(HashSet::new));
+    }
+
+    /** Public URL or relative path -> relative path (i.e. /uploads/steps/step-1-x.jpg). */
+    private String toRelativePath(String url) {
+        int index = url.indexOf(FileStorageService.URL_PREFIX);
+        return index < 0 ? url : url.substring(index);
+    }
+
     private void applySteps(Recipe recipe, List<PreparationStepRequest> steps) {
+        Set<String> existingPhotos = stepPhotos(recipe);
         recipe.getSteps().clear();
         int number = 1;
         for (PreparationStepRequest step : steps) {
@@ -176,6 +211,16 @@ public class RecipeManagementService {
                 throw new BadRequestException("Korak " + number + ": trajanje je obavezno za tip pripreme \""
                         + method + "\".");
             }
+            List<String> photos = new ArrayList<>();
+            for (String url : step.photoUrls() == null ? List.<String>of() : step.photoUrls()) {
+                String path = toRelativePath(url);
+                if (!existingPhotos.contains(path)) {
+                    throw new BadRequestException("Korak " + number + ": nepoznata fotografija.");
+                }
+                if (!photos.contains(path)) {
+                    photos.add(path);
+                }
+            }
             recipe.getSteps().add(PreparationStep.builder()
                     .recipe(recipe)
                     .stepNumber(number++)
@@ -183,6 +228,7 @@ public class RecipeManagementService {
                     .description(step.description().trim())
                     .preparationMethod(method)
                     .durationMinutes(step.durationMinutes())
+                    .photoUrls(photos)
                     .build());
         }
     }
