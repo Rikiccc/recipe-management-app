@@ -4,6 +4,7 @@ export * from './comment';
 export * from './ingredient';
 export * from './lookup-item';
 export * from './page';
+export * from './pantry';
 export * from './preparation-method';
 export * from './rating';
 export * from './recipe';
