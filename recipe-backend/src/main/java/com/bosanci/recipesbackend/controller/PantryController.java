@@ -1,7 +1,9 @@
 package com.bosanci.recipesbackend.controller;
 
+import com.bosanci.recipesbackend.dto.PageResponse;
 import com.bosanci.recipesbackend.dto.PantryItemDto;
 import com.bosanci.recipesbackend.dto.PantryItemRequest;
+import com.bosanci.recipesbackend.dto.PreparableRecipeDto;
 import com.bosanci.recipesbackend.security.AuthenticatedUser;
 import com.bosanci.recipesbackend.service.PantryService;
 import jakarta.validation.Valid;
@@ -16,6 +18,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -30,6 +33,14 @@ public class PantryController {
     @GetMapping
     public List<PantryItemDto> getMine(@AuthenticationPrincipal AuthenticatedUser user) {
         return pantryService.getForUser(user.id());
+    }
+
+    @GetMapping("/recipes")
+    public PageResponse<PreparableRecipeDto> getPreparableRecipes(@AuthenticationPrincipal AuthenticatedUser user,
+                                                                  @RequestParam(defaultValue = "2") int maxMissing,
+                                                                  @RequestParam(defaultValue = "0") int page,
+                                                                  @RequestParam(defaultValue = "12") int size) {
+        return pantryService.getPreparableRecipes(user.id(), maxMissing, page, size);
     }
 
     @PostMapping

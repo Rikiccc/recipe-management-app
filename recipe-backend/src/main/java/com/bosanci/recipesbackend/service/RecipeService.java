@@ -2,6 +2,7 @@ package com.bosanci.recipesbackend.service;
 
 import com.bosanci.recipesbackend.config.AppProperties;
 import com.bosanci.recipesbackend.dto.PageResponse;
+import com.bosanci.recipesbackend.dto.PreparableRecipeDto;
 import com.bosanci.recipesbackend.dto.PreparationStepDto;
 import com.bosanci.recipesbackend.dto.RecipeDetailDto;
 import com.bosanci.recipesbackend.dto.RecipeIngredientDto;
@@ -46,6 +47,7 @@ import java.text.Collator;
 import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
+import java.util.Collection;
 
 @Service
 @RequiredArgsConstructor
@@ -54,6 +56,7 @@ public class RecipeService {
 
     private static final int POPULARITY_PERIOD_DAYS = 30;
     private static final int MAX_PAGE_SIZE = 50;
+    private static final int MAX_MISSING_LIMIT = 10;
 
     private final RecipeRepository recipeRepository;
     private final RatingRepository ratingRepository;
@@ -345,6 +348,45 @@ public class RecipeService {
             parts.add(recipe.getOriginCountry().trim());
         }
         return parts.isEmpty() ? null : String.join(", ", parts);
+    }
+
+    public PageResponse<PreparableRecipeDto> findPreparable(Collection<Long> ownedIngredientIds, int maxMissing,
+                                                            int page, int size) {
+        if (maxMissing < 0 || maxMissing > MAX_MISSING_LIMIT) {
+            throw new BadRequestException("Broj namirnica koje smeju da nedostaju mora biti između 0 i "
+                    + MAX_MISSING_LIMIT + ".");
+        }
+        pageRequest(page, size, Sort.unsorted());
+        Set<Long> owned = new HashSet<>(ownedIngredientIds);
+        Collator collator = Collator.getInstance(Locale.forLanguageTag("sr-Latn-RS"));
+
+        record Match(Recipe recipe, List<String> missing) {
+        }
+        List<Match> matches = recipeRepository.findAllWithIngredients().stream()
+                .filter(recipe -> !recipe.getIngredients().isEmpty())
+                .map(recipe -> new Match(recipe, recipe.getIngredients().stream()
+                        .map(RecipeIngredient::getIngredient)
+                        .filter(ingredient -> !owned.contains(ingredient.getId()))
+                        .map(ingredient -> ingredient.getName())
+                        .distinct()
+                        .toList()))
+                .filter(match -> match.missing().size() <= maxMissing)
+                .sorted(Comparator.<Match>comparingInt(match -> match.missing().size())
+                        .thenComparing(match -> match.recipe().getName(), collator))
+                .toList();
+
+        int from = Math.min(page * size, matches.size());
+        int to = Math.min(from + size, matches.size());
+        List<Match> slice = matches.subList(from, to);
+        List<RecipeSummaryDto> summaries = toSummaries(slice.stream().map(Match::recipe).toList());
+        List<PreparableRecipeDto> content = new ArrayList<>();
+        for (int i = 0; i < slice.size(); i++) {
+            Match match = slice.get(i);
+            content.add(new PreparableRecipeDto(summaries.get(i), match.missing(),
+                    match.recipe().getIngredients().size()));
+        }
+        int totalPages = (int) Math.ceil((double) matches.size() / size);
+        return new PageResponse<>(content, page, size, matches.size(), totalPages);
     }
 
     private PageRequest pageRequest(int page, int size, Sort sort) {

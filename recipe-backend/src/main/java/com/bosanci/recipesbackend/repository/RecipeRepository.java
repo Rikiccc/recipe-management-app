@@ -41,4 +41,8 @@ public interface RecipeRepository extends JpaRepository<Recipe, Long>, JpaSpecif
     Page<Recipe> findByAuthorId(Long authorId, Pageable pageable);
 
     long countByAuthorId(Long authorId);
+
+    @EntityGraph(attributePaths = {"author", "mealType", "dishType", "dietType", "ingredients", "ingredients.ingredient"})
+    @Query("select r from Recipe r")
+    List<Recipe> findAllWithIngredients();
 }

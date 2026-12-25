@@ -1,7 +1,9 @@
 package com.bosanci.recipesbackend.service;
 
+import com.bosanci.recipesbackend.dto.PageResponse;
 import com.bosanci.recipesbackend.dto.PantryItemDto;
 import com.bosanci.recipesbackend.dto.PantryItemRequest;
+import com.bosanci.recipesbackend.dto.PreparableRecipeDto;
 import com.bosanci.recipesbackend.exception.BadRequestException;
 import com.bosanci.recipesbackend.exception.ForbiddenException;
 import com.bosanci.recipesbackend.exception.ResourceNotFoundException;
@@ -32,9 +34,14 @@ public class PantryService {
     private final IngredientRepository ingredientRepository;
     private final UserRepository userRepository;
     private final NotificationService notificationService;
+    private final RecipeService recipeService;
 
     public List<PantryItemDto> getForUser(Long userId) {
         return pantryRepository.findByUserIdOrderByIdDesc(userId).stream().map(this::toDto).toList();
+    }
+
+    public PageResponse<PreparableRecipeDto> getPreparableRecipes(Long userId, int maxMissing, int page, int size) {
+        return recipeService.findPreparable(pantryRepository.findIngredientIdsByUserId(userId), maxMissing, page, size);
     }
 
     @Transactional

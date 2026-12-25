@@ -2,10 +2,12 @@ package com.bosanci.recipesbackend.controller;
 
 import com.bosanci.recipesbackend.dto.PageResponse;
 import com.bosanci.recipesbackend.dto.RecipeDetailDto;
+import com.bosanci.recipesbackend.dto.PreparableRecipeDto;
 import com.bosanci.recipesbackend.dto.RecipeMapItemDto;
 import com.bosanci.recipesbackend.dto.RecipeRequest;
 import com.bosanci.recipesbackend.dto.RecipeSearchCriteria;
 import com.bosanci.recipesbackend.dto.RecipeSummaryDto;
+import com.bosanci.recipesbackend.exception.BadRequestException;
 import com.bosanci.recipesbackend.model.RecipeSort;
 import com.bosanci.recipesbackend.security.AuthenticatedUser;
 import com.bosanci.recipesbackend.service.GeocodingService.Coordinates;
@@ -68,6 +70,17 @@ public class RecipeController {
         RecipeSearchCriteria criteria = new RecipeSearchCriteria(query, mealTypeIds, dishTypeIds, dietTypeIds,
                 preparationMethods, excludedAllergenIds, minTime, maxTime);
         return recipeService.search(criteria, sort, page, size);
+    }
+
+    @GetMapping("/by-ingredients")
+    public PageResponse<PreparableRecipeDto> findByIngredients(@RequestParam(required = false) List<Long> ingredientIds,
+                                                               @RequestParam(defaultValue = "2") int maxMissing,
+                                                               @RequestParam(defaultValue = "0") int page,
+                                                               @RequestParam(defaultValue = "12") int size) {
+        if (ingredientIds == null || ingredientIds.isEmpty()) {
+            throw new BadRequestException("Izaberite bar jednu namirnicu.");
+        }
+        return recipeService.findPreparable(ingredientIds, maxMissing, page, size);
     }
 
     @GetMapping("/map")
