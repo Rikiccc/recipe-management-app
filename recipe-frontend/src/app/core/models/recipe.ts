@@ -90,4 +90,5 @@ export interface RecipeRequest {
 export interface PreparableRecipe {
   recipe: RecipeSummary;
   missingIngredients: string[];
+  totalIngredients: number;
 }

@@ -1,0 +1,142 @@
+<div class="ingredient-search">
+  <p class="intro">
+    Izaberite namirnice koje imate, a aplikacija će pronaći recepte koje možete odmah da pripremite
+    ili kojima nedostaje mali broj namirnica.
+  </p>
+
+  <div class="controls">
+    <mat-button-toggle-group
+      [value]="source()"
+      (change)="changeSource($event.value)"
+      aria-label="Izvor namirnica"
+      hideSingleSelectionIndicator
+    >
+      <mat-button-toggle value="manual">Ručni izbor</mat-button-toggle>
+      <mat-button-toggle value="pantry" [disabled]="!loggedIn()">Moje namirnice</mat-button-toggle>
+    </mat-button-toggle-group>
+
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="missing">
+      <mat-label>Najviše nedostaje</mat-label>
+      <mat-select [value]="maxMissing()" (selectionChange)="changeMaxMissing($event.value)">
+        @for (value of missingOptions; track value) {
+          <mat-option [value]="value">
+            {{
+              value === 0
+                ? 'Nijedna (imam sve)'
+                : value + (value === 1 ? ' namirnica' : ' namirnice')
+            }}
+          </mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+  </div>
+
+  @if (!loggedIn()) {
+    <p class="hint">Prijavite se da biste pretraživali na osnovu svoje evidencije namirnica.</p>
+  }
+
+  @if (source() === 'manual') {
+    <mat-form-field appearance="outline" class="picker">
+      <mat-icon matPrefix>add</mat-icon>
+      <mat-label>Dodajte namirnicu</mat-label>
+      <input
+        matInput
+        [formControl]="query"
+        [matAutocomplete]="auto"
+        placeholder="Počnite da kucate naziv"
+        autocomplete="off"
+      />
+      <mat-autocomplete
+        #auto="matAutocomplete"
+        [displayWith]="display"
+        (optionSelected)="add($event)"
+      >
+        @for (option of options(); track option.id) {
+          <mat-option [value]="option">{{ option.name }}</mat-option>
+        }
+      </mat-autocomplete>
+    </mat-form-field>
+
+    @if (selected().length) {
+      <div class="chosen">
+        <mat-chip-set aria-label="Izabrane namirnice">
+          @for (item of selected(); track item.id) {
+            <mat-chip (removed)="remove(item)">
+              {{ item.name }}
+              <button matChipRemove [attr.aria-label]="'Ukloni ' + item.name">
+                <mat-icon>cancel</mat-icon>
+              </button>
+            </mat-chip>
+          }
+        </mat-chip-set>
+        <button mat-button type="button" (click)="clear()">Očisti</button>
+      </div>
+    } @else {
+      <p class="hint">Dodajte bar jednu namirnicu da biste videli recepte.</p>
+    }
+  } @else {
+    <div class="pantry-box">
+      <div class="pantry-head">
+        <span><mat-icon>kitchen</mat-icon>Vaše namirnice ({{ pantryNames().length }})</span>
+        <a mat-button routerLink="/pantry">
+          <mat-icon>edit</mat-icon>
+          Izmeni evidenciju
+        </a>
+      </div>
+      @if (pantryLoaded() && !pantryNames().length) {
+        <p class="hint">Vaša evidencija je prazna. Dodajte namirnice koje imate kod kuće.</p>
+      } @else {
+        <mat-chip-set aria-label="Vaše namirnice">
+          @for (name of pantryNames(); track name) {
+            <mat-chip>{{ name }}</mat-chip>
+          }
+        </mat-chip-set>
+      }
+    </div>
+  }
+
+  @if (error(); as message) {
+    <p class="error" role="alert">{{ message }}</p>
+  }
+
+  @if (loading() && !results().length) {
+    <div class="center"><mat-spinner diameter="40"></mat-spinner></div>
+  } @else if (searched()) {
+    @if (!results().length) {
+      <p class="empty">Nema recepata kojima nedostaje najviše {{ maxMissing() }} namirnica.</p>
+    } @else {
+      <p class="summary">
+        Pronađeno recepata: {{ total() }}
+        @if (readyCount()) {
+          · na ovoj stranici odmah možete pripremiti {{ readyCount() }}
+        }
+      </p>
+      <div class="grid" [class.dimmed]="loading()">
+        @for (item of results(); track item.recipe.id) {
+          <app-recipe-card [recipe]="item.recipe">
+            @if (item.missingIngredients.length === 0) {
+              <span recipeBadge class="badge ready">
+                <mat-icon>check_circle</mat-icon>
+                Imate sve namirnice
+              </span>
+            } @else {
+              <span recipeBadge class="badge missing">
+                <mat-icon>shopping_basket</mat-icon>
+                Nedostaje {{ item.missingIngredients.length }}:
+                {{ item.missingIngredients.join(', ') }}
+              </span>
+            }
+          </app-recipe-card>
+        }
+      </div>
+      <mat-paginator
+        [length]="total()"
+        [pageIndex]="page()"
+        [pageSize]="size()"
+        [pageSizeOptions]="pageSizeOptions"
+        (page)="onPage($event)"
+        aria-label="Izbor stranice"
+      ></mat-paginator>
+    }
+  }
+</div>
