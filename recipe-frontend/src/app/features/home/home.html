@@ -43,11 +43,19 @@
 
           <div class="pantry">
             <span class="pantry-label"><mat-icon>kitchen</mat-icon>Vaše namirnice:</span>
-            <mat-chip-set aria-label="Vaše namirnice">
-              @for (ingredient of pantry; track ingredient) {
-                <mat-chip>{{ ingredient }}</mat-chip>
-              }
-            </mat-chip-set>
+            @if (pantry().length) {
+              <mat-chip-set aria-label="Vaše namirnice">
+                @for (ingredient of pantry(); track ingredient) {
+                  <mat-chip>{{ ingredient }}</mat-chip>
+                }
+              </mat-chip-set>
+            } @else {
+              <span class="pantry-empty">Još niste dodali namirnice.</span>
+            }
+            <a mat-button routerLink="/pantry">
+              <mat-icon>edit</mat-icon>
+              Izmeni namirnice
+            </a>
           </div>
 
           @let state = available();

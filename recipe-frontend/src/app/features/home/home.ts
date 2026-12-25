@@ -9,6 +9,7 @@ import {
   PreparableRecipeService,
 } from '../../core/services/preparable-recipe.service';
 import { toErrorMessage } from '../../core/services/api-error.util';
+import { PantryService } from '../../core/services/pantry.service';
 
 
 type RecipeTab = 'popular' | 'newest';
@@ -67,6 +68,7 @@ const initialPreparableState = (): PreparableListState => ({
 export class Home {
   private readonly recipeService = inject(RecipeService);
   private readonly preparableService = inject(PreparableRecipeService);
+  private readonly pantryService = inject(PantryService);
   private readonly auth = inject(AuthService);
 
   readonly tabs: HomeTab[] = ['popular', 'newest', 'available'];
@@ -79,7 +81,7 @@ export class Home {
 
   /** Tab "Mogu da pripremim" vidi samo prijavljen korisnik. */
   readonly loggedIn = computed(() => this.auth.user() !== null);
-  readonly pantry = this.preparableService.getPantry();
+  readonly pantry = signal<string[]>([]);
   readonly maxMissing = MAX_MISSING_INGREDIENTS;
 
   constructor() {
@@ -135,6 +137,15 @@ export class Home {
   }
 
   loadAvailable(): void {
+    this.pantryService.getMine().subscribe({
+      next: (items) =>
+        this.pantry.set(
+          [...new Set(items.map((item) => item.ingredientName))].sort((a, b) =>
+            a.localeCompare(b, 'sr'),
+          ),
+        ),
+      error: () => this.pantry.set([]),
+    });
     const { page, size } = this.available();
     this.available.update((s) => ({ ...s, loading: true, error: null }));
 
