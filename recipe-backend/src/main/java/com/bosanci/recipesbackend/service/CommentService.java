@@ -1,15 +1,19 @@
 package com.bosanci.recipesbackend.service;
 
+import com.bosanci.recipesbackend.config.AppProperties;
 import com.bosanci.recipesbackend.dto.CommentDto;
+import com.bosanci.recipesbackend.dto.CommentPhotoDto;
 import com.bosanci.recipesbackend.dto.CreateCommentRequest;
 import com.bosanci.recipesbackend.dto.UpdateCommentRequest;
 import com.bosanci.recipesbackend.exception.BadRequestException;
 import com.bosanci.recipesbackend.exception.ForbiddenException;
 import com.bosanci.recipesbackend.exception.ResourceNotFoundException;
 import com.bosanci.recipesbackend.model.Comment;
+import com.bosanci.recipesbackend.model.CommentPhoto;
 import com.bosanci.recipesbackend.model.CommentSort;
 import com.bosanci.recipesbackend.model.Recipe;
 import com.bosanci.recipesbackend.model.Role;
+import com.bosanci.recipesbackend.repository.CommentPhotoRepository;
 import com.bosanci.recipesbackend.repository.CommentRepository;
 import com.bosanci.recipesbackend.repository.RecipeRepository;
 import com.bosanci.recipesbackend.repository.UserRepository;
@@ -17,6 +21,7 @@ import com.bosanci.recipesbackend.security.AuthenticatedUser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDateTime;
 import java.util.ArrayDeque;
@@ -34,7 +39,12 @@ import java.util.Set;
 @Transactional(readOnly = true)
 public class CommentService {
 
+    private static final int MAX_PHOTOS = 5;
+
     private final CommentRepository commentRepository;
+    private final CommentPhotoRepository photoRepository;
+    private final FileStorageService fileStorageService;
+    private final AppProperties properties;
     private final RecipeRepository recipeRepository;
     private final UserRepository userRepository;
     private final UserMapper userMapper;
@@ -100,7 +110,72 @@ public class CommentService {
         if (!admin && !comment.getAuthor().getId().equals(user.id())) {
             throw new ForbiddenException("Možete obrisati samo svoje komentare.");
         }
-        commentRepository.deleteAllByIds(withReplies(comment));
+        deleteWithReplies(comment);
+    }
+
+    @Transactional
+    public void deleteByAdmin(Long commentId) {
+        commentRepository.findById(commentId).ifPresent(this::deleteWithReplies);
+    }
+
+    @Transactional
+    public void deleteAllForRecipe(Long recipeId) {
+        List<String> urls = photoRepository.findUrlsByRecipeId(recipeId);
+        photoRepository.deleteAllByRecipeId(recipeId);
+        commentRepository.deleteAllByRecipeId(recipeId);
+        urls.forEach(fileStorageService::delete);
+    }
+
+    @Transactional
+    public CommentDto addPhoto(Long commentId, MultipartFile file, Long userId) {
+        Comment comment = findComment(commentId);
+        if (!comment.getAuthor().getId().equals(userId)) {
+            throw new ForbiddenException("Fotografije možete dodati samo svom komentaru.");
+        }
+        if (comment.getPhotos().size() >= MAX_PHOTOS) {
+            throw new BadRequestException("Komentar može imati najviše " + MAX_PHOTOS + " fotografija.");
+        }
+        comment.getPhotos().add(CommentPhoto.builder()
+                .comment(comment)
+                .url(fileStorageService.saveCommentPhoto(file, commentId))
+                .position(comment.getPhotos().size())
+                .build());
+        return toDto(commentRepository.save(comment), Map.of());
+    }
+
+    @Transactional
+    public CommentDto deletePhoto(Long commentId, Long photoId, Long userId) {
+        Comment comment = findComment(commentId);
+        if (!comment.getAuthor().getId().equals(userId)) {
+            throw new ForbiddenException("Možete ukloniti samo fotografije svog komentara.");
+        }
+        CommentPhoto photo = comment.getPhotos().stream()
+                .filter(candidate -> candidate.getId().equals(photoId))
+                .findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException("Fotografija", photoId));
+        removePhoto(comment, photo);
+        return toDto(commentRepository.save(comment), Map.of());
+    }
+
+    @Transactional
+    public void deletePhotoByAdmin(Long photoId) {
+        photoRepository.findWithCommentById(photoId).ifPresent(photo -> removePhoto(photo.getComment(), photo));
+    }
+
+    private void removePhoto(Comment comment, CommentPhoto photo) {
+        comment.getPhotos().remove(photo);
+        for (int i = 0; i < comment.getPhotos().size(); i++) {
+            comment.getPhotos().get(i).setPosition(i);
+        }
+        fileStorageService.delete(photo.getUrl());
+    }
+
+    private void deleteWithReplies(Comment comment) {
+        Set<Long> ids = withReplies(comment);
+        List<String> urls = photoRepository.findUrlsByCommentIds(ids);
+        photoRepository.deleteAllByCommentIds(ids);
+        commentRepository.deleteAllByIds(ids);
+        urls.forEach(fileStorageService::delete);
     }
 
     private Set<Long> withReplies(Comment comment) {
@@ -140,7 +215,18 @@ public class CommentService {
                 userMapper.imageUrl(comment.getAuthor()),
                 comment.getCreatedAt(),
                 comment.getUpdatedAt() != null,
+                comment.getPhotos().stream()
+                        .map(photo -> new CommentPhotoDto(photo.getId(), publicUrl(photo.getUrl())))
+                        .toList(),
                 replies
         );
+    }
+
+    private String publicUrl(String path) {
+        if (path == null || path.isBlank() || path.startsWith("http://") || path.startsWith("https://")) {
+            return path;
+        }
+        String base = properties.publicBaseUrl();
+        return (base.endsWith("/") ? base.substring(0, base.length() - 1) : base) + path;
     }
 }

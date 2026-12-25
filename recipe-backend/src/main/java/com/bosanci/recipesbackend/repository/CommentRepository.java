@@ -12,7 +12,7 @@ import java.util.List;
 
 public interface CommentRepository extends JpaRepository<Comment, Long> {
 
-    @EntityGraph(attributePaths = {"author", "parent"})
+    @EntityGraph(attributePaths = {"author", "parent", "photos"})
     List<Comment> findByRecipeIdOrderByCreatedAtAscIdAsc(Long recipeId);
 
     @Query("select c.id, c.parent.id from Comment c where c.recipe.id = :recipeId")

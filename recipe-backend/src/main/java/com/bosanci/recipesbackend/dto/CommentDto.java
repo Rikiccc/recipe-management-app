@@ -12,6 +12,7 @@ public record CommentDto(
         String authorImageUrl,
         LocalDateTime createdAt,
         boolean edited,
+        List<CommentPhotoDto> photos,
         List<CommentDto> replies
 ) {
 }
