@@ -6,12 +6,16 @@ import com.bosanci.recipesbackend.dto.ReportDto;
 import com.bosanci.recipesbackend.exception.BadRequestException;
 import com.bosanci.recipesbackend.exception.ForbiddenException;
 import com.bosanci.recipesbackend.exception.ResourceNotFoundException;
+import com.bosanci.recipesbackend.model.Comment;
+import com.bosanci.recipesbackend.model.CommentPhoto;
 import com.bosanci.recipesbackend.model.ContentReport;
 import com.bosanci.recipesbackend.model.NotificationType;
 import com.bosanci.recipesbackend.model.Recipe;
 import com.bosanci.recipesbackend.model.ReportStatus;
 import com.bosanci.recipesbackend.model.ReportTargetType;
 import com.bosanci.recipesbackend.model.User;
+import com.bosanci.recipesbackend.repository.CommentPhotoRepository;
+import com.bosanci.recipesbackend.repository.CommentRepository;
 import com.bosanci.recipesbackend.repository.ContentReportRepository;
 import com.bosanci.recipesbackend.repository.RecipeRepository;
 import com.bosanci.recipesbackend.repository.UserRepository;
@@ -32,6 +36,8 @@ public class ContentReportService {
 
     private final ContentReportRepository reportRepository;
     private final RecipeRepository recipeRepository;
+    private final CommentRepository commentRepository;
+    private final CommentPhotoRepository photoRepository;
     private final UserRepository userRepository;
     private final NotificationService notificationService;
 
@@ -50,7 +56,7 @@ public class ContentReportService {
         ContentReport report = new ContentReport();
         report.setTargetType(request.getTargetType());
         report.setTargetId(request.getTargetId());
-        report.setTargetTitle(targetTitle);
+        report.setTargetTitle(targetTitle.length() <= 200 ? targetTitle : targetTitle.substring(0, 197) + "...");
         report.setReason(request.getReason().trim());
         report.setReporter(reporter);
         report.setStatus(ReportStatus.NEW);
@@ -97,8 +103,22 @@ public class ContentReportService {
     }
 
     private String resolveTargetTitle(ReportTargetType type, Long targetId, Long userId) {
-        if (type != ReportTargetType.RECIPE) {
-            throw new BadRequestException("Prijavljivanje ove vrste sadržaja još nije podržano.");
+        if (type == ReportTargetType.COMMENT) {
+            Comment comment = commentRepository.findById(targetId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Komentar", targetId));
+            if (comment.getAuthor().getId().equals(userId)) {
+                throw new BadRequestException("Ne možete prijaviti svoj komentar.");
+            }
+            return "Komentar korisnika " + comment.getAuthor().getUsername() + ": " + excerpt(comment.getText());
+        }
+        if (type == ReportTargetType.PHOTO) {
+            CommentPhoto photo = photoRepository.findWithCommentById(targetId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Fotografija", targetId));
+            if (photo.getComment().getAuthor().getId().equals(userId)) {
+                throw new BadRequestException("Ne možete prijaviti svoju fotografiju.");
+            }
+            return "Fotografija uz komentar korisnika " + photo.getComment().getAuthor().getUsername()
+                    + " (recept „" + photo.getComment().getRecipe().getName() + "“)";
         }
         Recipe recipe = recipeRepository.findById(targetId)
                 .orElseThrow(() -> new ResourceNotFoundException("Recept", targetId));
@@ -106,6 +126,11 @@ public class ContentReportService {
             throw new BadRequestException("Ne možete prijaviti svoj recept.");
         }
         return recipe.getName();
+    }
+
+    private String excerpt(String text) {
+        String clean = text.replaceAll("\\s+", " ").trim();
+        return clean.length() <= 60 ? clean : clean.substring(0, 57) + "...";
     }
 
     private PageRequest pageRequest(int page, int size) {

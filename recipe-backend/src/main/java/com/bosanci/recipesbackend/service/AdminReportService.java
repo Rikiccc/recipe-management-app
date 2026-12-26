@@ -7,6 +7,8 @@ import com.bosanci.recipesbackend.dto.PageResponse;
 import com.bosanci.recipesbackend.dto.ReportedContentDto;
 import com.bosanci.recipesbackend.exception.BadRequestException;
 import com.bosanci.recipesbackend.exception.ResourceNotFoundException;
+import com.bosanci.recipesbackend.model.Comment;
+import com.bosanci.recipesbackend.model.CommentPhoto;
 import com.bosanci.recipesbackend.model.ContentReport;
 import com.bosanci.recipesbackend.model.NotificationType;
 import com.bosanci.recipesbackend.model.Recipe;
@@ -14,6 +16,8 @@ import com.bosanci.recipesbackend.model.ReportScope;
 import com.bosanci.recipesbackend.model.ReportStatus;
 import com.bosanci.recipesbackend.model.ReportTargetType;
 import com.bosanci.recipesbackend.model.User;
+import com.bosanci.recipesbackend.repository.CommentPhotoRepository;
+import com.bosanci.recipesbackend.repository.CommentRepository;
 import com.bosanci.recipesbackend.repository.ContentReportRepository;
 import com.bosanci.recipesbackend.repository.RecipeRepository;
 import com.bosanci.recipesbackend.repository.UserRepository;
@@ -38,6 +42,9 @@ public class AdminReportService {
     private final RecipeRepository recipeRepository;
     private final UserRepository userRepository;
     private final RecipeService recipeService;
+    private final CommentRepository commentRepository;
+    private final CommentPhotoRepository photoRepository;
+    private final CommentService commentService;
     private final NotificationService notificationService;
     private final AppProperties properties;
 
@@ -107,8 +114,31 @@ public class AdminReportService {
     }
 
     private void removeContent(ContentReport report) {
-        if (report.getTargetType() != ReportTargetType.RECIPE) {
-            throw new BadRequestException("Uklanjanje ove vrste sadržaja još nije podržano.");
+        if (report.getTargetType() == ReportTargetType.COMMENT) {
+            commentRepository.findById(report.getTargetId()).ifPresent(comment -> {
+                notificationService.notify(
+                        comment.getAuthor(),
+                        NotificationType.CONTENT_REMOVED,
+                        "Komentar je uklonjen",
+                        "Vaš komentar na receptu „" + comment.getRecipe().getName() + "“ je uklonjen nakon prijave"
+                                + " korisnika jer krši pravila korišćenja aplikacije.",
+                        "/recipes/" + comment.getRecipe().getId());
+                commentService.deleteByAdmin(comment.getId());
+            });
+            return;
+        }
+        if (report.getTargetType() == ReportTargetType.PHOTO) {
+            photoRepository.findWithCommentById(report.getTargetId()).ifPresent(photo -> {
+                notificationService.notify(
+                        photo.getComment().getAuthor(),
+                        NotificationType.CONTENT_REMOVED,
+                        "Fotografija je uklonjena",
+                        "Vaša fotografija uz komentar na receptu „" + photo.getComment().getRecipe().getName()
+                                + "“ je uklonjena nakon prijave korisnika jer krši pravila korišćenja aplikacije.",
+                        "/recipes/" + photo.getComment().getRecipe().getId());
+                commentService.deletePhotoByAdmin(photo.getId());
+            });
+            return;
         }
         recipeRepository.findById(report.getTargetId()).ifPresent(recipe -> {
             notificationService.notify(
@@ -138,8 +168,15 @@ public class AdminReportService {
     }
 
     private ReportedContentDto loadContent(ContentReport report) {
-        if (report.getTargetType() != ReportTargetType.RECIPE) {
-            return ReportedContentDto.unavailable(report.getTargetTitle());
+        if (report.getTargetType() == ReportTargetType.COMMENT) {
+            return commentRepository.findById(report.getTargetId())
+                    .map(this::toContent)
+                    .orElseGet(() -> ReportedContentDto.unavailable(report.getTargetTitle()));
+        }
+        if (report.getTargetType() == ReportTargetType.PHOTO) {
+            return photoRepository.findWithCommentById(report.getTargetId())
+                    .map(this::toContent)
+                    .orElseGet(() -> ReportedContentDto.unavailable(report.getTargetTitle()));
         }
         return recipeRepository.findById(report.getTargetId())
                 .map(this::toContent)
@@ -155,6 +192,29 @@ public class AdminReportService {
                 publicUrl(recipe.getMainImageUrl()),
                 recipe.getDescription(),
                 "/recipes/" + recipe.getId());
+    }
+
+    private ReportedContentDto toContent(Comment comment) {
+        return new ReportedContentDto(
+                true,
+                "Komentar na receptu „" + comment.getRecipe().getName() + "“",
+                comment.getAuthor().getId(),
+                comment.getAuthor().getUsername(),
+                comment.getPhotos().isEmpty() ? null : publicUrl(comment.getPhotos().get(0).getUrl()),
+                comment.getText(),
+                "/recipes/" + comment.getRecipe().getId());
+    }
+
+    private ReportedContentDto toContent(CommentPhoto photo) {
+        Comment comment = photo.getComment();
+        return new ReportedContentDto(
+                true,
+                "Fotografija uz komentar na receptu „" + comment.getRecipe().getName() + "“",
+                comment.getAuthor().getId(),
+                comment.getAuthor().getUsername(),
+                publicUrl(photo.getUrl()),
+                comment.getText(),
+                "/recipes/" + comment.getRecipe().getId());
     }
 
     private ContentReport findReport(Long id) {
