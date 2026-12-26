@@ -1,5 +1,10 @@
 export type CommentSort = 'NEWEST' | 'OLDEST';
 
+export interface CommentPhoto {
+  id: number;
+  url: string;
+}
+
 export interface RecipeComment {
   id: number;
   parentId: number | null;
@@ -9,5 +14,6 @@ export interface RecipeComment {
   authorImageUrl: string | null;
   createdAt: string;
   edited: boolean;
+  photos: CommentPhoto[];
   replies: RecipeComment[];
 }

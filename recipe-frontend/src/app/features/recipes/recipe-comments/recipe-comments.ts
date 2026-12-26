@@ -2,15 +2,30 @@ import { Component, afterNextRender, computed, inject, input, signal } from '@an
 import { FormControl, Validators } from '@angular/forms';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { Observable, filter, switchMap } from 'rxjs';
+import {
+  EMPTY,
+  Observable,
+  catchError,
+  concat,
+  filter,
+  forkJoin,
+  map,
+  of,
+  switchMap,
+  toArray,
+} from 'rxjs';
 import { AuthService } from '../../../core/auth';
-import { CommentSort, RecipeComment } from '../../../core/models';
+import { CommentPhoto, CommentSort, RecipeComment } from '../../../core/models';
 import { toErrorMessage } from '../../../core/services/api-error.util';
 import { CommentService } from '../../../core/services/comment.service';
 import {
   ConfirmDialog,
   ConfirmDialogData,
 } from '../../../shared/components/confirm-dialog/confirm-dialog';
+import {
+  ReportDialog,
+  ReportDialogData,
+} from '../../../shared/components/report-dialog/report-dialog';
 
 const MAX_LENGTH = 2000;
 
@@ -58,6 +73,11 @@ export class RecipeComments {
   readonly reply = textControl();
   readonly edit = textControl();
 
+  readonly newPhotos = signal<File[]>([]);
+  readonly editPhotos = signal<File[]>([]);
+  readonly removedPhotoIds = signal<number[]>([]);
+  private failedUploads = 0;
+
   readonly loggedIn = computed(() => this.auth.user() !== null);
   readonly total = computed(() => countAll(this.items()));
 
@@ -95,15 +115,55 @@ export class RecipeComments {
     return this.canEdit(comment) || this.auth.isAdmin();
   }
 
+  canReport(comment: RecipeComment): boolean {
+    return this.loggedIn() && !this.canEdit(comment);
+  }
+
+  report(comment: RecipeComment): void {
+    this.openReport({
+      targetType: 'COMMENT',
+      targetId: comment.id,
+      targetTitle: `komentar korisnika ${comment.authorUsername}`,
+    });
+  }
+
+  reportPhoto(comment: RecipeComment, photo: CommentPhoto): void {
+    this.openReport({
+      targetType: 'PHOTO',
+      targetId: photo.id,
+      targetTitle: `fotografiju korisnika ${comment.authorUsername}`,
+    });
+  }
+
+  isRemoved(photo: CommentPhoto): boolean {
+    return this.removedPhotoIds().includes(photo.id);
+  }
+
+  toggleRemoved(photo: CommentPhoto): void {
+    this.removedPhotoIds.update((ids) =>
+      ids.includes(photo.id) ? ids.filter((id) => id !== photo.id) : [...ids, photo.id],
+    );
+  }
+
+  keptPhotos(comment: RecipeComment): number {
+    return comment.photos.filter((photo) => !this.isRemoved(photo)).length;
+  }
+
   post(): void {
     if (this.newComment.invalid) {
       this.newComment.markAsTouched();
       return;
     }
     this.run(
-      this.comments.create(this.recipeId(), this.newComment.value.trim()),
+      this.withPhotos(
+        this.comments.create(this.recipeId(), this.newComment.value.trim()),
+        this.newPhotos(),
+      ),
       'Komentar je objavljen.',
-      () => this.newComment.reset(),
+      () => {
+        this.newComment.reset();
+        this.newPhotos.set([]);
+      },
     );
   }
 
@@ -128,6 +188,8 @@ export class RecipeComments {
   startEdit(comment: RecipeComment): void {
     this.replyingTo.set(null);
     this.edit.setValue(comment.text);
+    this.editPhotos.set([]);
+    this.removedPhotoIds.set([]);
     this.editingId.set(comment.id);
   }
 
@@ -136,11 +198,23 @@ export class RecipeComments {
       this.edit.markAsTouched();
       return;
     }
-    this.run(
-      this.comments.update(comment.id, this.edit.value.trim()),
-      'Komentar je izmenjen.',
-      () => this.editingId.set(null),
-    );
+    const removed = this.removedPhotoIds();
+    const updated = this.comments
+      .update(comment.id, this.edit.value.trim())
+      .pipe(
+        switchMap((saved) =>
+          removed.length
+            ? forkJoin(removed.map((photoId) => this.comments.deletePhoto(saved.id, photoId))).pipe(
+                map(() => saved),
+              )
+            : of(saved),
+        ),
+      );
+    this.run(this.withPhotos(updated, this.editPhotos()), 'Komentar je izmenjen.', () => {
+      this.editingId.set(null);
+      this.editPhotos.set([]);
+      this.removedPhotoIds.set([]);
+    });
   }
 
   cancel(): void {
@@ -171,7 +245,34 @@ export class RecipeComments {
       });
   }
 
+  private openReport(data: ReportDialogData): void {
+    this.dialog.open<ReportDialog, ReportDialogData>(ReportDialog, { data, width: '480px' });
+  }
+
+  private withPhotos(request: Observable<RecipeComment>, files: File[]): Observable<RecipeComment> {
+    return request.pipe(
+      switchMap((comment) =>
+        files.length
+          ? concat(
+              ...files.map((file) =>
+                this.comments.uploadPhoto(comment.id, file).pipe(
+                  catchError(() => {
+                    this.failedUploads++;
+                    return EMPTY;
+                  }),
+                ),
+              ),
+            ).pipe(
+              toArray(),
+              map(() => comment),
+            )
+          : of(comment),
+      ),
+    );
+  }
+
   private run(request: Observable<unknown>, message: string, after: () => void): void {
+    this.failedUploads = 0;
     this.busy.set(true);
     request.subscribe({
       next: () => {
@@ -184,7 +285,12 @@ export class RecipeComments {
 
   private done(message: string): void {
     this.busy.set(false);
-    this.snackBar.open(message, 'U redu', { duration: 2500 });
+    const failed = this.failedUploads;
+    this.snackBar.open(
+      failed ? `${message} Nije otpremljeno fotografija: ${failed}.` : message,
+      'U redu',
+      { duration: failed ? 5000 : 2500 },
+    );
     this.load();
   }
 

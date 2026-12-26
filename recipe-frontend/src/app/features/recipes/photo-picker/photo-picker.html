@@ -1,0 +1,33 @@
+<div
+  class="picker"
+  [class.over]="dragOver()"
+  (dragover)="onDragOver($event)"
+  (dragleave)="dragOver.set(false)"
+  (drop)="onDrop($event)"
+>
+  @for (preview of previews(); track preview.file) {
+    <div class="thumb">
+      <img [src]="preview.url" [alt]="preview.file.name" />
+      <button
+        mat-icon-button
+        type="button"
+        class="remove"
+        [attr.aria-label]="'Ukloni ' + preview.file.name"
+        (click)="remove(preview.file)"
+      >
+        <mat-icon>close</mat-icon>
+      </button>
+    </div>
+  }
+  @if (remaining() > 0) {
+    <button mat-stroked-button type="button" class="add" (click)="fileInput.click()">
+      <mat-icon>add_photo_alternate</mat-icon>
+      Dodaj fotografije
+    </button>
+    <span class="hint">ili ih prevucite ovde (do {{ remaining() }}, najviše 3 MB po slici)</span>
+  }
+  <input #fileInput type="file" accept="image/*" multiple hidden (change)="onSelected($event)" />
+</div>
+@if (error(); as message) {
+  <p class="error" role="alert">{{ message }}</p>
+}
