@@ -22,6 +22,7 @@ public class FileStorageService {
     private static final String RECIPE_DIR = "recipes/";
     private static final String RECIPE_UPLOAD_PREFIX = "recipe-";
     private static final String STEP_DIR = "steps/";
+    private static final String COMMENT_DIR = "comments/";
 
     private final Path root;
 
@@ -31,6 +32,7 @@ public class FileStorageService {
             Files.createDirectories(root.resolve(PROFILE_DIR));
             Files.createDirectories(root.resolve(RECIPE_DIR));
             Files.createDirectories(root.resolve(STEP_DIR));
+            Files.createDirectories(root.resolve(COMMENT_DIR));
         } catch (IOException e) {
             throw new UncheckedIOException("Ne mogu da napravim folder za upload: " + root, e);
         }
@@ -74,6 +76,20 @@ public class FileStorageService {
         }
         String extension = detectImageExtension(file);
         String relative = STEP_DIR + "step-" + recipeId + "-" + UUID.randomUUID() + "." + extension;
+        try (InputStream in = file.getInputStream()) {
+            Files.copy(in, root.resolve(relative));
+        } catch (IOException e) {
+            throw new UncheckedIOException("Čuvanje slike nije uspelo.", e);
+        }
+        return URL_PREFIX + relative;
+    }
+
+    public String saveCommentPhoto(MultipartFile file, Long commentId) {
+        if (file == null || file.isEmpty()) {
+            throw new BadRequestException("Izaberite sliku.");
+        }
+        String extension = detectImageExtension(file);
+        String relative = COMMENT_DIR + "comment-" + commentId + "-" + UUID.randomUUID() + "." + extension;
         try (InputStream in = file.getInputStream()) {
             Files.copy(in, root.resolve(relative));
         } catch (IOException e) {

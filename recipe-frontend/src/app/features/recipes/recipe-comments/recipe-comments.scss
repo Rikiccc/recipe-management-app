@@ -155,3 +155,63 @@
   gap: 8px;
   color: #b3261e;
 }
+
+.gallery {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+
+  &.editing {
+    margin: 0 0 8px;
+  }
+}
+
+.photo {
+  position: relative;
+  width: 110px;
+  height: 110px;
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 8px;
+  }
+
+  .flag,
+  .toggle {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 30px;
+    height: 30px;
+    padding: 3px;
+    background: rgba(255, 255, 255, 0.9);
+
+    mat-icon {
+      font-size: 18px;
+      width: 18px;
+      height: 18px;
+    }
+  }
+
+  .flag {
+    opacity: 0;
+    transition: opacity 0.15s ease;
+  }
+
+  &:hover .flag,
+  .flag:focus-visible {
+    opacity: 1;
+  }
+
+  &.removed img {
+    opacity: 0.3;
+  }
+}
+
+app-photo-picker {
+  display: block;
+  margin-bottom: 8px;
+}

@@ -27,6 +27,7 @@
         <mat-hint align="end">{{ newComment.value.length }} / {{ maxLength }}</mat-hint>
         <mat-error>Komentar ne može biti prazan.</mat-error>
       </mat-form-field>
+      <app-photo-picker [(files)]="newPhotos" />
       <div class="form-actions">
         <button mat-flat-button type="button" [disabled]="busy()" (click)="post()">
           Objavi komentar
@@ -56,7 +57,7 @@
 <ng-template #thread let-list let-depth="depth">
   <ul class="list" [class.nested]="depth > 0" [class.flat]="depth > 3">
     @for (comment of list; track comment.id) {
-      <li class="comment">
+      <li class="comment" [id]="'comment-' + comment.id">
         <div class="avatar" aria-hidden="true">
           @if (comment.authorImageUrl) {
             <img [src]="comment.authorImageUrl" alt="" />
@@ -82,6 +83,27 @@
                 <textarea matInput [formControl]="edit" rows="3" [maxlength]="maxLength"></textarea>
                 <mat-error>Komentar ne može biti prazan.</mat-error>
               </mat-form-field>
+              @if (comment.photos.length) {
+                <div class="gallery editing">
+                  @for (photo of comment.photos; track photo.id) {
+                    <div class="photo" [class.removed]="isRemoved(photo)">
+                      <img [src]="photo.url" alt="Fotografija uz komentar" />
+                      <button
+                        mat-icon-button
+                        type="button"
+                        class="toggle"
+                        [attr.aria-label]="
+                          isRemoved(photo) ? 'Vrati fotografiju' : 'Ukloni fotografiju'
+                        "
+                        (click)="toggleRemoved(photo)"
+                      >
+                        <mat-icon>{{ isRemoved(photo) ? 'undo' : 'close' }}</mat-icon>
+                      </button>
+                    </div>
+                  }
+                </div>
+              }
+              <app-photo-picker [(files)]="editPhotos" [existingCount]="keptPhotos(comment)" />
               <div class="form-actions">
                 <button mat-button type="button" (click)="cancel()">Otkaži</button>
                 <button
@@ -96,6 +118,32 @@
             </div>
           } @else {
             <p class="text">{{ comment.text }}</p>
+            @if (comment.photos.length) {
+              <div class="gallery">
+                @for (photo of comment.photos; track photo.id) {
+                  <div class="photo">
+                    <a [href]="photo.url" target="_blank" rel="noopener noreferrer">
+                      <img
+                        [src]="photo.url"
+                        [alt]="'Fotografija uz komentar korisnika ' + comment.authorUsername"
+                        loading="lazy"
+                      />
+                    </a>
+                    @if (canReport(comment)) {
+                      <button
+                        mat-icon-button
+                        type="button"
+                        class="flag"
+                        aria-label="Prijavi fotografiju"
+                        (click)="reportPhoto(comment, photo)"
+                      >
+                        <mat-icon>flag</mat-icon>
+                      </button>
+                    }
+                  </div>
+                }
+              </div>
+            }
           }
 
           <div class="actions">
@@ -109,6 +157,12 @@
               <button mat-button type="button" (click)="startEdit(comment)">
                 <mat-icon>edit</mat-icon>
                 Izmeni
+              </button>
+            }
+            @if (canReport(comment)) {
+              <button mat-button type="button" (click)="report(comment)">
+                <mat-icon>flag</mat-icon>
+                Prijavi
               </button>
             }
             @if (canDelete(comment)) {

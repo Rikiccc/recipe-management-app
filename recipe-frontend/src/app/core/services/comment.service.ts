@@ -30,6 +30,18 @@ export class CommentService {
     return this.http.put<RecipeComment>(`${this.apiUrl}/comments/${commentId}`, { text });
   }
 
+  uploadPhoto(commentId: number, file: File): Observable<RecipeComment> {
+    const body = new FormData();
+    body.append('file', file);
+    return this.http.post<RecipeComment>(`${this.apiUrl}/comments/${commentId}/photos`, body);
+  }
+
+  deletePhoto(commentId: number, photoId: number): Observable<RecipeComment> {
+    return this.http.delete<RecipeComment>(
+      `${this.apiUrl}/comments/${commentId}/photos/${photoId}`,
+    );
+  }
+
   delete(commentId: number): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/comments/${commentId}`);
   }
