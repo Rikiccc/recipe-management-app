@@ -11,6 +11,7 @@ import com.bosanci.recipesbackend.exception.ResourceNotFoundException;
 import com.bosanci.recipesbackend.model.Comment;
 import com.bosanci.recipesbackend.model.CommentPhoto;
 import com.bosanci.recipesbackend.model.CommentSort;
+import com.bosanci.recipesbackend.model.NotificationType;
 import com.bosanci.recipesbackend.model.Recipe;
 import com.bosanci.recipesbackend.model.Role;
 import com.bosanci.recipesbackend.repository.CommentPhotoRepository;
@@ -48,6 +49,7 @@ public class CommentService {
     private final RecipeRepository recipeRepository;
     private final UserRepository userRepository;
     private final UserMapper userMapper;
+    private final NotificationService notificationService;
 
     public List<CommentDto> getForRecipe(Long recipeId, CommentSort sort) {
         if (!recipeRepository.existsById(recipeId)) {
@@ -89,6 +91,7 @@ public class CommentService {
                 .parent(parent)
                 .text(request.text().trim())
                 .build());
+        notifyAboutNewComment(comment);
         return toDto(comment, Map.of());
     }
 
@@ -195,6 +198,35 @@ public class CommentService {
             }
         }
         return ids;
+    }
+
+    /** Obaveštava autora komentara na koji je odgovoreno i autora recepta, ali nikada onoga ko piše. */
+    private void notifyAboutNewComment(Comment comment) {
+        Recipe recipe = comment.getRecipe();
+        Comment parent = comment.getParent();
+        Long writerId = comment.getAuthor().getId();
+        String writer = comment.getAuthor().getUsername();
+        String link = "/recipes/" + recipe.getId() + "#comment-" + comment.getId();
+
+        Long repliedToId = parent != null ? parent.getAuthor().getId() : null;
+        if (parent != null && !repliedToId.equals(writerId)) {
+            notificationService.notify(
+                    parent.getAuthor(),
+                    NotificationType.COMMENT_REPLY,
+                    "Odgovor na vaš komentar",
+                    "Korisnik " + writer + " je odgovorio na vaš komentar na receptu „" + recipe.getName() + "“.",
+                    link);
+        }
+
+        Long recipeAuthorId = recipe.getAuthor().getId();
+        if (!recipeAuthorId.equals(writerId) && !recipeAuthorId.equals(repliedToId)) {
+            notificationService.notify(
+                    recipe.getAuthor(),
+                    NotificationType.NEW_COMMENT,
+                    "Novi komentar na vašem receptu",
+                    "Korisnik " + writer + " je komentarisao vaš recept „" + recipe.getName() + "“.",
+                    link);
+        }
     }
 
     private Comment findComment(Long commentId) {
