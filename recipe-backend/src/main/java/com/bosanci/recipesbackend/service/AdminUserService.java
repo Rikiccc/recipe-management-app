@@ -4,6 +4,7 @@ import com.bosanci.recipesbackend.dto.PageResponse;
 import com.bosanci.recipesbackend.dto.UserDto;
 import com.bosanci.recipesbackend.exception.BadRequestException;
 import com.bosanci.recipesbackend.exception.ResourceNotFoundException;
+import com.bosanci.recipesbackend.model.NotificationType;
 import com.bosanci.recipesbackend.model.Role;
 import com.bosanci.recipesbackend.model.User;
 import com.bosanci.recipesbackend.repository.UserRepository;
@@ -22,6 +23,7 @@ public class AdminUserService {
 
     private final UserRepository userRepository;
     private final UserMapper userMapper;
+    private final NotificationService notificationService;
 
     @Transactional(readOnly = true)
     public PageResponse<UserDto> search(String query, int page, int size) {
@@ -40,7 +42,17 @@ public class AdminUserService {
         if (!user.isEnabled()) {
             throw new BadRequestException("Nalog još nije aktiviran.");
         }
+        if (user.getRole() == Role.ADMIN) {
+            return userMapper.toDto(user);
+        }
         user.setRole(Role.ADMIN);
-        return userMapper.toDto(userRepository.save(user));
+        User saved = userRepository.save(user);
+        notificationService.notify(
+                saved,
+                NotificationType.ADMIN_GRANTED,
+                "Dobili ste administratorska prava",
+                "Odjavite se i ponovo prijavite da biste videli administratorske stranice.",
+                null);
+        return userMapper.toDto(saved);
     }
 }
