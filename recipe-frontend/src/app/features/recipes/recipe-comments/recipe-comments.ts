@@ -1,7 +1,17 @@
-import { Component, afterNextRender, computed, inject, input, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  afterNextRender,
+  computed,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, Validators } from '@angular/forms';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { ActivatedRoute } from '@angular/router';
 import {
   EMPTY,
   Observable,
@@ -51,6 +61,10 @@ export class RecipeComments {
   private readonly auth = inject(AuthService);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
+  /** Komentar na koji treba skrolovati kada se lista učita (iz linka notifikacije). */
+  private anchor: string | null = null;
 
   readonly recipeId = input.required<number>();
 
@@ -82,7 +96,16 @@ export class RecipeComments {
   readonly total = computed(() => countAll(this.items()));
 
   constructor() {
-    afterNextRender(() => this.load());
+    afterNextRender(() => {
+      let first = true;
+      this.route.fragment.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((fragment) => {
+        this.anchor = fragment?.startsWith('comment-') ? fragment : null;
+        if (first || this.anchor) {
+          this.load();
+        }
+        first = false;
+      });
+    });
   }
 
   load(): void {
@@ -92,12 +115,25 @@ export class RecipeComments {
       next: (items) => {
         this.items.set(items);
         this.loading.set(false);
+        this.scrollToAnchor();
       },
       error: (err: unknown) => {
         this.error.set(toErrorMessage(err));
         this.loading.set(false);
       },
     });
+  }
+
+  private scrollToAnchor(): void {
+    const anchor = this.anchor;
+    if (!anchor) {
+      return;
+    }
+    this.anchor = null;
+    // Čeka se da se komentari iscrtaju.
+    setTimeout(() =>
+      document.getElementById(anchor)?.scrollIntoView({ behavior: 'smooth', block: 'center' }),
+    );
   }
 
   changeSort(sort: CommentSort): void {

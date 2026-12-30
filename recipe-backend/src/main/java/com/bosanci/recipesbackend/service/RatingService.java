@@ -3,8 +3,10 @@ package com.bosanci.recipesbackend.service;
 import com.bosanci.recipesbackend.dto.RatingDto;
 import com.bosanci.recipesbackend.exception.ForbiddenException;
 import com.bosanci.recipesbackend.exception.ResourceNotFoundException;
+import com.bosanci.recipesbackend.model.NotificationType;
 import com.bosanci.recipesbackend.model.Rating;
 import com.bosanci.recipesbackend.model.Recipe;
+import com.bosanci.recipesbackend.model.User;
 import com.bosanci.recipesbackend.repository.RatingRepository;
 import com.bosanci.recipesbackend.repository.RatingRepository.RatingSummary;
 import com.bosanci.recipesbackend.repository.RecipeRepository;
@@ -23,6 +25,7 @@ public class RatingService {
     private final RatingRepository ratingRepository;
     private final RecipeRepository recipeRepository;
     private final UserRepository userRepository;
+    private final NotificationService notificationService;
 
     public RatingDto get(Long recipeId, Long userId) {
         ensureRecipeExists(recipeId);
@@ -41,8 +44,21 @@ public class RatingService {
                         .recipe(recipe)
                         .user(userRepository.getReferenceById(userId))
                         .build());
+        boolean firstRating = rating.getId() == null;
         rating.setScore(score);
         ratingRepository.saveAndFlush(rating);
+        // Obaveštenje ide samo za prvu ocenu, da svaka izmena ne bi slala novo.
+        if (firstRating) {
+            User rater = userRepository.findById(userId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Korisnik", userId));
+            notificationService.notify(
+                    recipe.getAuthor(),
+                    NotificationType.NEW_RATING,
+                    "Nova ocena recepta",
+                    "Korisnik " + rater.getUsername() + " je ocenio vaš recept „" + recipe.getName()
+                            + "“ ocenom " + score + ".",
+                    "/recipes/" + recipeId);
+        }
         return summary(recipeId, userId);
     }
 

@@ -80,6 +80,7 @@ public class AdminReportService {
         if (!removeContent) {
             resolveAccepted(report, admin, now, false);
             notifyAccepted(report, false);
+            notifyAuthorOfAcceptedReport(report);
             return toDto(report);
         }
 
@@ -165,6 +166,36 @@ public class AdminReportService {
                 : "Vaša prijava za „" + report.getTargetTitle() + "“ je prihvaćena.";
         notificationService.notify(report.getReporter(), NotificationType.REPORT_ACCEPTED,
                 "Prijava je prihvaćena", message, MY_REPORTS_LINK + report.getId());
+    }
+
+    /** Sadržaj ostaje, ali njegov autor saznaje da je prijava na njega prihvaćena. */
+    private void notifyAuthorOfAcceptedReport(ContentReport report) {
+        if (report.getTargetType() == ReportTargetType.COMMENT) {
+            commentRepository.findById(report.getTargetId())
+                    .ifPresent(comment -> notifyCommentAuthor(comment, "vaš komentar"));
+            return;
+        }
+        if (report.getTargetType() == ReportTargetType.PHOTO) {
+            photoRepository.findWithCommentById(report.getTargetId())
+                    .ifPresent(photo -> notifyCommentAuthor(photo.getComment(), "vašu fotografiju uz komentar"));
+            return;
+        }
+        recipeRepository.findById(report.getTargetId()).ifPresent(recipe -> notificationService.notify(
+                recipe.getAuthor(),
+                NotificationType.RECIPE_REPORT_ACCEPTED,
+                "Prijava na vaš recept je prihvaćena",
+                "Prijava na vaš recept „" + recipe.getName() + "“ je prihvaćena. Proverite da li recept"
+                        + " poštuje pravila korišćenja.",
+                "/recipes/" + recipe.getId()));
+    }
+
+    private void notifyCommentAuthor(Comment comment, String content) {
+        notificationService.notify(
+                comment.getAuthor(),
+                NotificationType.COMMENT_REPORT_ACCEPTED,
+                "Prijava na vaš sadržaj je prihvaćena",
+                "Prijava na " + content + " na receptu „" + comment.getRecipe().getName() + "“ je prihvaćena.",
+                "/recipes/" + comment.getRecipe().getId() + "#comment-" + comment.getId());
     }
 
     private ReportedContentDto loadContent(ContentReport report) {
